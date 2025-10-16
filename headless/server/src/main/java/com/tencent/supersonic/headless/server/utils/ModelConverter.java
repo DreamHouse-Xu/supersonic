@@ -191,8 +191,7 @@ public class ModelConverter {
     public static List<ModelResp> convertList(List<ModelDO> modelDOS) {
         List<ModelResp> modelDescs = Lists.newArrayList();
         if (!CollectionUtils.isEmpty(modelDOS)) {
-            modelDescs =
-                    modelDOS.stream().map(ModelConverter::convert).collect(Collectors.toList());
+            modelDescs =  modelDOS.stream().map(ModelConverter::convert).collect(Collectors.toList());
         }
         return modelDescs;
     }

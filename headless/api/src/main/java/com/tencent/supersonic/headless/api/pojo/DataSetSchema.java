@@ -18,9 +18,12 @@ public class DataSetSchema implements Serializable {
     private String databaseType;
     private String databaseVersion;
     private SchemaElement dataSet;
+    //当前数据集下不同数据模型下的指标schema列表
     private Set<SchemaElement> metrics = new HashSet<>();
     private Set<SchemaElement> dimensions = new HashSet<>();
+    // 指标/维度 isTag = 1
     private Set<SchemaElement> tags = new HashSet<>();
+    //针对维度中的List<DimValueMap>属性 获取bizName+alias 作为别名集合
     private Set<SchemaElement> dimensionValues = new HashSet<>();
     private Set<SchemaElement> terms = new HashSet<>();
     private QueryConfig queryConfig;

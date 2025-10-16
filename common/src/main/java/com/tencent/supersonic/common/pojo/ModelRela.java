@@ -19,5 +19,6 @@ public class ModelRela extends RecordInfo {
     // left join, inner join, right join, outer join
     private String joinType;
 
+    // [{\"leftField\":\"user_name\",\"operator\":\"=\",\"rightField\":\"user_name\"}]
     private List<JoinCondition> joinConditions = Lists.newArrayList();
 }

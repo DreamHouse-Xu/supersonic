@@ -150,22 +150,26 @@ public class SchemaServiceImpl implements SchemaService {
         MetaFilter metaFilter = new MetaFilter();
         metaFilter.setStatus(StatusEnum.ONLINE.getCode());
         metaFilter.setIds(filter.getDataSetIds());
+        // 获取指定数据集id集合的所有数据集列表
         List<DataSetResp> dataSetResps = dataSetService.getDataSetList(metaFilter);
+        // 数据集id -- 数据集
         Map<Long, DataSetResp> dataSetRespMap = getDataSetMap(dataSetResps);
-        Set<Long> domainIds =
-                dataSetResps.stream().map(DataSetResp::getDomainId).collect(Collectors.toSet());
-        List<Long> modelIds = dataSetRespMap.values().stream().map(DataSetResp::getAllModels)
-                .flatMap(Collection::stream).collect(Collectors.toList());
+        // 数据集列表中的所有主题id列表
+        Set<Long> domainIds = dataSetResps.stream().map(DataSetResp::getDomainId).collect(Collectors.toSet());
+        // 数据集列表中的所有数据模型id列表
+        List<Long> modelIds = dataSetRespMap.values().stream().map(DataSetResp::getAllModels).flatMap(Collection::stream).collect(Collectors.toList());
+        // domainId group by
         Map<Long, List<TermResp>> termMaps = termService.getTermSets(domainIds);
 
         metaFilter.setModelIds(modelIds);
         metaFilter.setIds(Lists.newArrayList());
-
+        // 通过数据集的模型id列表--> 获取所有指标列表
         List<MetricResp> metricResps = metricService.getMetrics(metaFilter);
-
+        // 通过数据集的模型id列表--> 获取所有维度列表
         List<DimensionResp> dimensionResps = dimensionService.getDimensions(metaFilter);
 
         metaFilter.setIds(modelIds);
+        // 通过数据集的模型id列表-->获取所有数据模型列表
         List<ModelResp> modelResps = modelService.getModelList(metaFilter);
         metricService.batchFillMetricDefaultAgg(metricResps, modelResps);
         TagFilter tagFilter = new TagFilter();
@@ -174,22 +178,19 @@ public class SchemaServiceImpl implements SchemaService {
         List<DataSetSchemaResp> dataSetSchemaResps = new ArrayList<>();
         for (Long dataSetId : dataSetRespMap.keySet()) {
             DataSetResp dataSetResp = dataSetRespMap.get(dataSetId);
-            if (dataSetResp == null
-                    || !StatusEnum.ONLINE.getCode().equals(dataSetResp.getStatus())) {
+            if (dataSetResp == null || !StatusEnum.ONLINE.getCode().equals(dataSetResp.getStatus())) {
                 continue;
             }
-            List<MetricSchemaResp> metricSchemaResps =
-                    MetricConverter.filterByDataSet(metricResps, dataSetResp).stream()
+            List<MetricSchemaResp> metricSchemaResps = MetricConverter.filterByDataSet(metricResps, dataSetResp).stream()
                             .map(this::convert).collect(Collectors.toList());
-            List<DimSchemaResp> dimSchemaResps =
-                    DimensionConverter.filterByDataSet(dimensionResps, dataSetResp).stream()
+            List<DimSchemaResp> dimSchemaResps = DimensionConverter.filterByDataSet(dimensionResps, dataSetResp).stream()
                             .map(this::convert).collect(Collectors.toList());
             DataSetSchemaResp dataSetSchemaResp = new DataSetSchemaResp();
             BeanUtils.copyProperties(dataSetResp, dataSetSchemaResp);
             dataSetSchemaResp.setDimensions(dimSchemaResps);
             dataSetSchemaResp.setMetrics(metricSchemaResps);
-            dataSetSchemaResp.setModelResps(modelResps.stream()
-                    .filter(modelResp -> dataSetResp.getAllModels().contains(modelResp.getId()))
+            dataSetSchemaResp.setModelResps(
+                    modelResps.stream().filter(modelResp -> dataSetResp.getAllModels().contains(modelResp.getId()))
                     .collect(Collectors.toList()));
             dataSetSchemaResp.setTermResps(
                     termMaps.getOrDefault(dataSetResp.getDomainId(), Lists.newArrayList()));
@@ -212,12 +213,15 @@ public class SchemaServiceImpl implements SchemaService {
         }
         MetaFilter metaFilter = new MetaFilter(modelIds);
         metaFilter.setStatus(StatusEnum.ONLINE.getCode());
-        Map<Long, List<MetricResp>> metricRespMap = metricService.getMetrics(metaFilter).stream()
-                .collect(Collectors.groupingBy(MetricResp::getModelId));
+        // 数据模型id 与 指标集合的映射关系
+        Map<Long, List<MetricResp>> metricRespMap =
+                metricService.getMetrics(metaFilter).stream().collect(Collectors.groupingBy(MetricResp::getModelId));
+        // 数据模型id 与 维度集合的映射关系
         Map<Long, List<DimensionResp>> dimensionRespsMap =
-                dimensionService.getDimensions(metaFilter).stream()
-                        .collect(Collectors.groupingBy(DimensionResp::getModelId));
+                dimensionService.getDimensions(metaFilter).stream().collect(Collectors.groupingBy(DimensionResp::getModelId));
+        //数据模型关系列表
         List<ModelRela> modelRelas = modelRelaService.getModelRela(modelIds);
+
         ModelFilter modelFilter = new ModelFilter(true, modelIds);
         Map<Long, ModelResp> modelMap = modelService.getModelMap(modelFilter);
         for (Long modelId : modelIds) {
@@ -225,19 +229,17 @@ public class SchemaServiceImpl implements SchemaService {
             if (modelResp == null || !StatusEnum.ONLINE.getCode().equals(modelResp.getStatus())) {
                 continue;
             }
-            List<MetricResp> metricResps =
-                    metricRespMap.getOrDefault(modelId, Lists.newArrayList());
-            List<MetricSchemaResp> metricSchemaResps =
-                    metricResps.stream().map(this::convert).collect(Collectors.toList());
-            List<DimSchemaResp> dimensionResps =
-                    dimensionRespsMap.getOrDefault(modelId, Lists.newArrayList()).stream()
+            List<MetricResp> metricResps =  metricRespMap.getOrDefault(modelId, Lists.newArrayList());
+            List<MetricSchemaResp> metricSchemaResps = metricResps.stream().map(this::convert).collect(Collectors.toList());
+            List<DimSchemaResp> dimensionResps = dimensionRespsMap.getOrDefault(modelId, Lists.newArrayList()).stream()
                             .map(this::convert).collect(Collectors.toList());
+
             ModelSchemaResp modelSchemaResp = new ModelSchemaResp();
             BeanUtils.copyProperties(modelResp, modelSchemaResp);
             modelSchemaResp.setDimensions(dimensionResps);
             modelSchemaResp.setMetrics(metricSchemaResps);
-            modelSchemaResp.setModelRelas(modelRelas.stream()
-                    .filter(modelRela -> modelRela.getFromModelId().equals(modelId)
+            modelSchemaResp.setModelRelas(modelRelas.stream().filter(
+                    modelRela -> modelRela.getFromModelId().equals(modelId)
                             || modelRela.getToModelId().equals(modelId))
                     .collect(Collectors.toList()));
             modelSchemaResps.add(modelSchemaResp);
@@ -340,41 +342,52 @@ public class SchemaServiceImpl implements SchemaService {
         return modelRespList;
     }
 
+    /**
+     * 通过数据集id 或 数据模型id列表 获取对应的语义schema
+     * @param schemaFilterReq
+     * @return
+     */
     public SemanticSchemaResp buildSemanticSchema(SchemaFilterReq schemaFilterReq) {
         SemanticSchemaResp semanticSchemaResp = new SemanticSchemaResp();
         semanticSchemaResp.setDataSetId(schemaFilterReq.getDataSetId());
         semanticSchemaResp.setModelIds(schemaFilterReq.getModelIds());
+        // 如果请求对象有数据集合id
         if (schemaFilterReq.getDataSetId() != null) {
-            DataSetSchemaResp dataSetSchemaResp =
-                    fetchDataSetSchema(schemaFilterReq.getDataSetId());
+            // 获取数据集合(主题下的专业术语,不同数据模型,数据下的指标、维度)
+            DataSetSchemaResp dataSetSchemaResp = fetchDataSetSchema(schemaFilterReq.getDataSetId());
             BeanUtils.copyProperties(dataSetSchemaResp, semanticSchemaResp);
             semanticSchemaResp.setDataSetResp(dataSetSchemaResp);
+
             List<Long> modelIds = dataSetSchemaResp.getAllModels();
             MetaFilter metaFilter = new MetaFilter();
             metaFilter.setIds(modelIds);
             List<ModelResp> modelList = modelService.getModelList(metaFilter);
+
             metaFilter.setModelIds(modelIds);
             List<ModelRela> modelRelas = modelRelaService.getModelRela(modelIds);
+
             semanticSchemaResp.setModelResps(modelList);
             semanticSchemaResp.setModelRelas(modelRelas);
             semanticSchemaResp.setModelIds(modelIds);
             semanticSchemaResp.setSchemaType(SchemaType.DATASET);
+            //from 维度值获取
         } else if (!CollectionUtils.isEmpty(schemaFilterReq.getModelIds())) {
-            List<ModelSchemaResp> modelSchemaResps =
-                    fetchModelSchemaResps(schemaFilterReq.getModelIds());
+            List<ModelSchemaResp> modelSchemaResps = fetchModelSchemaResps(schemaFilterReq.getModelIds());
+            //设置指标
             semanticSchemaResp.setMetrics(modelSchemaResps.stream().map(ModelSchemaResp::getMetrics)
                     .flatMap(Collection::stream).collect(Collectors.toList()));
-            semanticSchemaResp
-                    .setDimensions(modelSchemaResps.stream().map(ModelSchemaResp::getDimensions)
+            //设置维度
+            semanticSchemaResp.setDimensions(modelSchemaResps.stream().map(ModelSchemaResp::getDimensions)
                             .flatMap(Collection::stream).collect(Collectors.toList()));
-            semanticSchemaResp
-                    .setModelRelas(modelSchemaResps.stream().map(ModelSchemaResp::getModelRelas)
+            //设置数据模型关系
+            semanticSchemaResp.setModelRelas(modelSchemaResps.stream().map(ModelSchemaResp::getModelRelas)
                             .flatMap(Collection::stream).collect(Collectors.toList()));
-            semanticSchemaResp.setModelResps(
-                    modelSchemaResps.stream().map(this::convert).collect(Collectors.toList()));
+            //设置数据模型
+            semanticSchemaResp.setModelResps(modelSchemaResps.stream().map(this::convert).collect(Collectors.toList()));
             semanticSchemaResp.setSchemaType(SchemaType.MODEL);
         }
 
+        // 如果请求的是数据模型id列表,则获取数据库信息&设置数据库信息
         if (!CollectionUtils.isEmpty(semanticSchemaResp.getModelIds())) {
             DatabaseResp databaseResp =
                     modelService.getDatabaseByModelId(semanticSchemaResp.getModelIds().get(0));
@@ -466,10 +479,20 @@ public class SchemaServiceImpl implements SchemaService {
         return modelResp;
     }
 
+    /**
+     *
+     * @param semanticSchemaResp
+     * @param dimensionYamlMap  数据模型bizName -- 维度表记录构建的DimensionYamlTpl列表 映射关系 Map<String, List<DimensionYamlTpl>>
+     * @param dataModelYamlTplList 数据模型构建的List<DataModelYamlTpl>列表
+     * @param metricYamlTplList  所有指标记录构建的List<MetricYamlTpl>列表
+     * @param modelIdName。 数据模型id -- 数据模型名称映射关系
+     */
     @Override
-    public void getSchemaYamlTpl(SemanticSchemaResp semanticSchemaResp,
+    public void getSchemaYamlTpl(
+            SemanticSchemaResp semanticSchemaResp,
             Map<String, List<DimensionYamlTpl>> dimensionYamlMap,
-            List<DataModelYamlTpl> dataModelYamlTplList, List<MetricYamlTpl> metricYamlTplList,
+            List<DataModelYamlTpl> dataModelYamlTplList,
+            List<MetricYamlTpl> metricYamlTplList,
             Map<Long, String> modelIdName) {
 
         List<ModelResp> modelResps = semanticSchemaResp.getModelResps();
@@ -480,11 +503,15 @@ public class SchemaServiceImpl implements SchemaService {
         Long databaseId = modelResps.get(0).getDatabaseId();
         DatabaseResp databaseResp = databaseService.getDatabase(databaseId);
         for (ModelResp modelResp : modelResps) {
+            // 构建--->数据模型id 与 数据模型名称映射关系
             modelIdName.put(modelResp.getId(), modelResp.getBizName());
+            // 构建--->DataModelYamlTpl列表
+            // 通过数据模型+数据源 构建DataModelYamlTpl-> List<DimensionYamlTpl> dimensions、List<MeasureYamlTpl> measures
             dataModelYamlTplList.add(ModelYamlManager.convert2YamlObj(modelResp, databaseResp));
             if (!dimensionYamlMap.containsKey(modelResp.getBizName())) {
                 dimensionYamlMap.put(modelResp.getBizName(), new ArrayList<>());
             }
+            // 通过当前数据模型bizName过滤出当前数据模型下的维度列表
             List<DimensionResp> dimensionRespList = dimensionResps.stream()
                     .filter(d -> d.getModelBizName().equalsIgnoreCase(modelResp.getBizName()))
                     .collect(Collectors.toList());

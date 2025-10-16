@@ -27,10 +27,18 @@ public abstract class BaseMatchStrategy<T extends MapResult> implements MatchStr
     @Qualifier("mapExecutor")
     private ThreadPoolExecutor executor;
 
+    /**
+     *
+     * @param chatQueryContext
+     * @param terms
+     * @param detectDataSetIds chatQueryContext.getRequest().getDataSetIds()
+     * @return
+     */
     @Override
-    public Map<MatchText, List<T>> match(ChatQueryContext chatQueryContext, List<S2Term> terms,
-            Set<Long> detectDataSetIds) {
+    public Map<MatchText, List<T>> match(ChatQueryContext chatQueryContext, List<S2Term> terms,Set<Long> detectDataSetIds) {
+        // 获取输入查询字符串
         String text = chatQueryContext.getRequest().getQueryText();
+        // 这个terms 只有在这里有作用 作为第一道过滤拦截
         if (Objects.isNull(terms) || StringUtils.isEmpty(text)) {
             return null;
         }
@@ -49,6 +57,14 @@ public abstract class BaseMatchStrategy<T extends MapResult> implements MatchStr
         throw new RuntimeException("Not implemented");
     }
 
+    /**
+     * T
+     *  EmbeddingResult-----EmbeddingMatchStrategy
+     *  HanlpMapResult ----- HanlpDictMatchStrategy
+     *
+     * @param existResults
+     * @param oneRoundResults
+     */
     public void selectResultInOneRound(Set<T> existResults, List<T> oneRoundResults) {
         if (CollectionUtils.isEmpty(oneRoundResults)) {
             return;

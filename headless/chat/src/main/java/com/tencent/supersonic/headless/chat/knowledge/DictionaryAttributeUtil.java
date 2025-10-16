@@ -15,7 +15,42 @@ import java.util.stream.IntStream;
 
 /** Dictionary Attribute Util */
 public class DictionaryAttributeUtil {
+    public static void main(String[] args) {
+        // 创建第一个属性对象
+        Nature[] natures1 = {Nature.n, Nature.nz};
+        int[] frequencies1 = {100, 50};
+        String[] originals1 = {"test1", "test2"};
+        CoreDictionary.Attribute oldAttr = new CoreDictionary.Attribute(
+                natures1, frequencies1, originals1, 150);
 
+        // 创建第二个属性对象
+        Nature[] natures2 = {Nature.n, Nature.v};
+        int[] frequencies2 = {10, 75};
+        String[] originals2 = {"test3", "test4"};
+        CoreDictionary.Attribute newAttr = new CoreDictionary.Attribute(
+                natures2, frequencies2, originals2, 275);
+
+        // 调用合并方法
+        CoreDictionary.Attribute mergedAttr =
+                DictionaryAttributeUtil.getAttribute(oldAttr, newAttr);
+
+        // 输出结果
+        System.out.println("合并后的属性:");
+        for (int i = 0; i < mergedAttr.nature.length; i++) {
+            System.out.println("词性: " + mergedAttr.nature[i] +
+                    ", 频率: " + mergedAttr.frequency[i]);
+        }
+        System.out.println("总频率: " + mergedAttr.totalFrequency);
+    }
+
+
+    /**
+     * 合并两个词属性,如果词性相同,新的会替换旧的:例如old:(词性)Nature.n~(词频)10,add:(词性)Nature.n-(词频)10
+     * 最后根据词频降序排序
+     * @param old
+     * @param add
+     * @return
+     */
     public static CoreDictionary.Attribute getAttribute(CoreDictionary.Attribute old,
             CoreDictionary.Attribute add) {
         Map<Nature, Integer> map = new HashMap<>();
@@ -26,7 +61,10 @@ public class DictionaryAttributeUtil {
                 originalMap.put(old.nature[i], old.originals[i]);
             }
         });
-        IntStream.range(0, add.nature.length).boxed().forEach(i -> {
+        //创建一个从0到add.nature.length（不包含）的整数序列流
+        IntStream.range(0, add.nature.length)
+                //.boxed() 将原始类型int的流转换为包装类型Integer的对象流
+                .boxed().forEach(i -> {
             map.put(add.nature[i], add.frequency[i]);
             if (Objects.nonNull(add.originals)) {
                 originalMap.put(add.nature[i], add.originals[i]);

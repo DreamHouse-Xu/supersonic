@@ -33,9 +33,11 @@ import java.util.Set;
 public abstract class PluginRecognizer {
 
     public void recognize(ParseContext parseContext) {
+        //检索系统s2_plugin记录,检查当前agent下的tool_conf配置存在的插件列表是否为空,为空则返回
         if (!checkPreCondition(parseContext)) {
             return;
         }
+        //匹配到插件
         PluginRecallResult pluginRecallResult = recallPlugin(parseContext);
         if (pluginRecallResult == null) {
             return;
@@ -51,23 +53,25 @@ public abstract class PluginRecognizer {
             PluginRecallResult pluginRecallResult) {
         ChatPlugin plugin = pluginRecallResult.getPlugin();
         Set<Long> dataSetIds = pluginRecallResult.getDataSetIds();
-        if (plugin.isContainsAllDataSet()) {
+        if (plugin.isContainsAllDataSet()) {//插件是否存在数据集id == -1L的(界面上==全选)
             dataSetIds = Sets.newHashSet(-1L);
         }
         ChatLayerService chatLayerService = ContextUtils.getBean(ChatLayerService.class);
         QueryNLReq queryNLReq = QueryReqConverter.buildQueryNLReq(parseContext);
+        // 开始schema Mapping
         SchemaMapInfo schemaMapInfo = chatLayerService.map(queryNLReq).getMapInfo();
         int parseId = 1;
         for (Long dataSetId : dataSetIds) {
             SemanticParseInfo semanticParseInfo = buildSemanticParseInfo(dataSetId, plugin,
                     parseContext, schemaMapInfo, pluginRecallResult.getDistance());
             semanticParseInfo.setId(parseId++);
+            //查询模式设置插件类型:WEB_PAGE WEB_SERVICE
             semanticParseInfo.setQueryMode(plugin.getType());
             semanticParseInfo.setScore(pluginRecallResult.getScore());
             parseResp.getSelectedParses().add(semanticParseInfo);
         }
     }
-
+    // 返回agent中配置的插件列表
     protected List<ChatPlugin> getPluginList(ParseContext parseContext) {
         return PluginManager.getPluginAgentCanSupport(parseContext);
     }
@@ -84,12 +88,14 @@ public abstract class PluginRecognizer {
         SchemaElement schemaElement = new SchemaElement();
         schemaElement.setDataSetId(dataSetId);
         semanticParseInfo.setDataSet(schemaElement);
-        Map<String, Object> properties = new HashMap<>();
+
         PluginParseResult pluginParseResult = new PluginParseResult();
         pluginParseResult.setPlugin(plugin);
         pluginParseResult.setQueryFilters(queryFilters);
         pluginParseResult.setDistance(distance);
         pluginParseResult.setQueryText(parseContext.getRequest().getQueryText());
+
+        Map<String, Object> properties = new HashMap<>();
         properties.put(Constants.CONTEXT, pluginParseResult);
         properties.put("type", "plugin");
         properties.put("name", plugin.getName());
@@ -106,8 +112,8 @@ public abstract class PluginRecognizer {
             return;
         }
         schemaElementMatches.stream()
-                .filter(schemaElementMatch -> SchemaElementType.VALUE
-                        .equals(schemaElementMatch.getElement().getType())
+                .filter(schemaElementMatch ->
+                        SchemaElementType.VALUE.equals(schemaElementMatch.getElement().getType())
                         || SchemaElementType.ID.equals(schemaElementMatch.getElement().getType()))
                 .forEach(schemaElementMatch -> {
                     QueryFilter queryFilter = new QueryFilter();

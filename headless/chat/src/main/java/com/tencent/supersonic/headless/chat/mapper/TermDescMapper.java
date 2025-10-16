@@ -15,11 +15,11 @@ import java.util.List;
  */
 @Slf4j
 public class TermDescMapper extends BaseMapper {
-
+    //只有当存在待处理的术语描述且尚未进行过描述映射时，才接受该映射任务,这种设计防止了无限递归和重复处理的问
     @Override
     public boolean accept(ChatQueryContext chatQueryContext) {
-        return !(CollectionUtils.isEmpty(chatQueryContext.getMapInfo().getTermDescriptionToMap())
-                || chatQueryContext.getRequest().isDescriptionMapped());
+        return !(CollectionUtils.isEmpty(chatQueryContext.getMapInfo().getTermDescriptionToMap())//确保存在需要映射的术语描述列表，避免空列表处理
+                || chatQueryContext.getRequest().isDescriptionMapped());//isDescriptionMapped:避免对已经完成描述映射的请求进行重复处理
     }
 
     @Override
@@ -41,7 +41,7 @@ public class TermDescMapper extends BaseMapper {
         queryContext.setSemanticSchema(chatQueryContext.getSemanticSchema());
         queryContext.setModelIdToDataSetIds(chatQueryContext.getModelIdToDataSetIds());
         queryContext.setChatWorkflowState(chatQueryContext.getChatWorkflowState());
-        queryContext.getRequest().setDescriptionMapped(true);
+        queryContext.getRequest().setDescriptionMapped(true);//防止递归处理,防止在处理术语描述时再次触发 TermDescMapper
         return queryContext;
     }
 }

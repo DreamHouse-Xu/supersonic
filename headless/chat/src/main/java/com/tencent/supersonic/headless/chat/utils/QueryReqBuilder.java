@@ -140,7 +140,8 @@ public class QueryReqBuilder {
 
     private static String determineAggregator(AggregateTypeEnum aggregateType,
             SchemaElement metric) {
-        if (aggregateType == null || aggregateType.equals(AggregateTypeEnum.NONE)
+        if (aggregateType == null
+                || aggregateType.equals(AggregateTypeEnum.NONE)
                 || AggOperatorEnum.COUNT_DISTINCT.name().equalsIgnoreCase(metric.getDefaultAgg())) {
             return StringUtils.defaultIfBlank(metric.getDefaultAgg(), "");
         }

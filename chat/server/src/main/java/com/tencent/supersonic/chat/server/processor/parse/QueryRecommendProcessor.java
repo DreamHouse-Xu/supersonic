@@ -36,8 +36,10 @@ public class QueryRecommendProcessor implements ParseResultProcessor {
     @SneakyThrows
     private void doProcess(ParseContext parseContext) {
         Long queryId = parseContext.getResponse().getQueryId();
+        // 通过向量检索相似 于 当前查询文本的 历史记忆问题列表SimilarQueryRecallResp.queryText
         List<SimilarQueryRecallResp> solvedQueries = getSimilarQueries(
                 parseContext.getRequest().getQueryText(), parseContext.getAgent().getId());
+        //更新s2_chat_query.SimilarQueries
         ChatQueryDO chatQueryDO = getChatQuery(queryId);
         chatQueryDO.setSimilarQueries(JSONObject.toJSONString(solvedQueries));
         updateChatQuery(chatQueryDO);
@@ -49,8 +51,11 @@ public class QueryRecommendProcessor implements ParseResultProcessor {
         String memoryCollectionName = embeddingConfig.getMemoryCollectionName(agentId);
         List<Text2SQLExemplar> exemplars =
                 exemplarService.recallExemplars(memoryCollectionName, queryText, 5);
-        return exemplars.stream().map(sqlExemplar -> SimilarQueryRecallResp.builder()
-                .queryText(sqlExemplar.getQuestion()).build()).collect(Collectors.toList());
+        return exemplars.stream().map(sqlExemplar ->
+                                    SimilarQueryRecallResp.builder()
+                                            .queryText(sqlExemplar.getQuestion())
+                                            .build()
+                                    ).collect(Collectors.toList());
     }
 
     private ChatQueryDO getChatQuery(Long queryId) {

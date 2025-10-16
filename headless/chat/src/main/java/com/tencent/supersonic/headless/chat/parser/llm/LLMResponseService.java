@@ -40,17 +40,18 @@ public class LLMResponseService {
                 .addAll(queryCtx.getMapInfo().getMatchedElements(parseInfo.getDataSetId()));
 
         Map<String, Object> properties = new HashMap<>();
-        properties.put(Constants.CONTEXT, parseResult);
+        properties.put(Constants.CONTEXT, parseResult);//CONTEXT
         properties.put("type", "internal");
         Text2SQLExemplar exemplar =
-                Text2SQLExemplar.builder().question(queryCtx.getRequest().getQueryText())
+                Text2SQLExemplar.builder()
+                        .question(queryCtx.getRequest().getQueryText())
                         .sideInfo(parseResult.getLlmResp().getSideInfo())
                         .dbSchema(parseResult.getLlmResp().getSchema())
                         .sql(parseResult.getLlmResp().getSqlOutput()).build();
-        properties.put(Text2SQLExemplar.PROPERTY_KEY, exemplar);
+        properties.put(Text2SQLExemplar.PROPERTY_KEY, exemplar);//设置sql_exemplar
         parseInfo.setProperties(properties);
         parseInfo.setScore(queryCtx.getRequest().getQueryText().length() * (1 + weight));
-        parseInfo.setQueryMode(semanticQuery.getQueryMode());
+        parseInfo.setQueryMode(semanticQuery.getQueryMode());//LLM_S2SQL
         parseInfo.getSqlInfo().setParsedS2SQL(s2SQL);
         parseInfo.getSqlInfo().setCorrectedS2SQL(s2SQL);
 
@@ -62,6 +63,7 @@ public class LLMResponseService {
             dateConf.setDateField(partitionDimension.getName());
             parseInfo.setDateInfo(dateConf);
         }
+        //每次调用getCandidateQueries()会从新根据semanticQuery.getParseInfo().getScore()计算得分最大的对象覆盖原来的集合&返回集合
         queryCtx.getCandidateQueries().add(semanticQuery);
     }
 
@@ -74,6 +76,7 @@ public class LLMResponseService {
         Map<String, LLMSqlResp> result = new HashMap<>();
         for (Map.Entry<String, LLMSqlResp> entry : sqlRespMap.entrySet()) {
             String key = entry.getKey();
+            // 是否语义相同的sql
             if (result.keySet().stream()
                     .anyMatch(existKey -> SqlValidHelper.equals(existKey, key))) {
                 continue;

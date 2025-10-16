@@ -75,8 +75,7 @@ public class MetricConverter {
         MetricResp metricResp = new MetricResp();
         BeanUtils.copyProperties(metricDO, metricResp);
 
-        metricResp
-                .setDataFormat(JSONObject.parseObject(metricDO.getDataFormat(), DataFormat.class));
+        metricResp.setDataFormat(JSONObject.parseObject(metricDO.getDataFormat(), DataFormat.class));
         ModelResp modelResp = modelMap.get(metricDO.getModelId());
         if (modelResp != null) {
             metricResp.setModelName(modelResp.getName());

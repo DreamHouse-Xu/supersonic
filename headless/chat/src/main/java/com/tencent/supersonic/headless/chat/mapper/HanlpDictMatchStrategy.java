@@ -29,19 +29,17 @@ public class HanlpDictMatchStrategy extends SingleMatchStrategy<HanlpMapResult> 
     @Autowired
     private KnowledgeBaseService knowledgeBaseService;
 
-    public List<HanlpMapResult> detectByStep(ChatQueryContext chatQueryContext,
-            Set<Long> detectDataSetIds, String detectSegment, int offset) {
+    public List<HanlpMapResult> detectByStep(ChatQueryContext chatQueryContext, Set<Long> detectDataSetIds,
+                                             String detectSegment, int offset) {
         // step1. pre search
-        Integer oneDetectionMaxSize =
-                Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DETECTION_MAX_SIZE));
+        // 一次探测前后缀匹配结果返回个数 默认:20
+        Integer oneDetectionMaxSize = Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DETECTION_MAX_SIZE));
         LinkedHashSet<HanlpMapResult> hanlpMapResults = knowledgeBaseService
-                .prefixSearch(detectSegment, oneDetectionMaxSize,
-                        chatQueryContext.getModelIdToDataSetIds(), detectDataSetIds)
+                .prefixSearch(detectSegment, oneDetectionMaxSize,chatQueryContext.getModelIdToDataSetIds(), detectDataSetIds)
                 .stream().collect(Collectors.toCollection(LinkedHashSet::new));
         // step2. suffix search
         LinkedHashSet<HanlpMapResult> suffixHanlpMapResults = knowledgeBaseService
-                .suffixSearch(detectSegment, oneDetectionMaxSize,
-                        chatQueryContext.getModelIdToDataSetIds(), detectDataSetIds)
+                .suffixSearch(detectSegment, oneDetectionMaxSize,chatQueryContext.getModelIdToDataSetIds(), detectDataSetIds)
                 .stream().collect(Collectors.toCollection(LinkedHashSet::new));
 
         hanlpMapResults.addAll(suffixHanlpMapResults);
@@ -56,9 +54,11 @@ public class HanlpDictMatchStrategy extends SingleMatchStrategy<HanlpMapResult> 
 
         // step4. filter by similarity
         hanlpMapResults = hanlpMapResults.stream()
-                .filter(term -> term.getSimilarity() >= getThresholdMatch(term.getNatures(),
-                        chatQueryContext))
-                .filter(term -> CollectionUtils.isNotEmpty(term.getNatures())).map(parseResult -> {
+                // getThresholdMatch 根据词性 获取配置的threshold、minThreshold,
+                //  然后再根据chatQueryContext.getRequest().getMapModeEnum() 通过公式计算出最低threshold
+                .filter(term -> term.getSimilarity() >= getThresholdMatch(term.getNatures(),chatQueryContext))
+                .filter(term -> CollectionUtils.isNotEmpty(term.getNatures()))
+                .map(parseResult -> {
                     parseResult.setOffset(offset);
                     return parseResult;
                 }).collect(Collectors.toCollection(LinkedHashSet::new));
@@ -67,16 +67,16 @@ public class HanlpDictMatchStrategy extends SingleMatchStrategy<HanlpMapResult> 
                 hanlpMapResults);
 
         // step5. take only M dimensionValue or N-M metric/dimension value per rond.
-        int oneDetectionValueSize =
-                Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DIMENSION_VALUE_SIZE));
+        // 一次探测返回维度值结果个数 默认:1
+        int oneDetectionValueSize = Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DIMENSION_VALUE_SIZE));
+        // 查找存在 _{modelId}_{dimensionId} 维度值类型的匹配结果
         List<HanlpMapResult> dimensionValues = hanlpMapResults.stream()
                 .filter(entry -> mapperHelper.existDimensionValues(entry.getNatures()))
                 .limit(oneDetectionValueSize).collect(Collectors.toList());
+        // 在每次探测后, 将前后缀匹配的结果合并, 并根据相似度阈值过滤后的结果个数 默认:8
+        Integer oneDetectionSize = Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DETECTION_SIZE));
 
-        Integer oneDetectionSize =
-                Integer.valueOf(mapperConfig.getParameterValue(MAPPER_DETECTION_SIZE));
         List<HanlpMapResult> oneRoundResults = new ArrayList<>();
-
         // add the dimensionValue if it exists
         if (CollectionUtils.isNotEmpty(dimensionValues)) {
             oneRoundResults.addAll(dimensionValues);
@@ -94,10 +94,9 @@ public class HanlpDictMatchStrategy extends SingleMatchStrategy<HanlpMapResult> 
     }
 
     public double getThresholdMatch(List<String> natures, ChatQueryContext chatQueryContext) {
-        Double threshold =
-                Double.valueOf(mapperConfig.getParameterValue(MapperConfig.MAPPER_NAME_THRESHOLD));
-        Double minThreshold = Double
-                .valueOf(mapperConfig.getParameterValue(MapperConfig.MAPPER_NAME_THRESHOLD_MIN));
+        Double threshold = Double.valueOf(mapperConfig.getParameterValue(MapperConfig.MAPPER_NAME_THRESHOLD));
+        Double minThreshold = Double .valueOf(mapperConfig.getParameterValue(MapperConfig.MAPPER_NAME_THRESHOLD_MIN));
+        //如果是维度值类型词性
         if (mapperHelper.existDimensionValues(natures)) {
             threshold = Double
                     .valueOf(mapperConfig.getParameterValue(MapperConfig.MAPPER_VALUE_THRESHOLD));
@@ -105,7 +104,6 @@ public class HanlpDictMatchStrategy extends SingleMatchStrategy<HanlpMapResult> 
                     mapperConfig.getParameterValue(MapperConfig.MAPPER_VALUE_THRESHOLD_MIN));
         }
 
-        return getThreshold(threshold, minThreshold,
-                chatQueryContext.getRequest().getMapModeEnum());
+        return getThreshold(threshold, minThreshold, chatQueryContext.getRequest().getMapModeEnum());
     }
 }

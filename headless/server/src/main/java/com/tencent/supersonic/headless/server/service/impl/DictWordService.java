@@ -32,12 +32,21 @@ public class DictWordService {
 
     private List<DictWord> preDictWords = new ArrayList<>();
 
+    /**
+     * case1::::项目启动完成后,执行一遍:DictionaryReloadTask implements CommandLineRunner
+     * case2::::实时添加一个词典的时候,触发
+     * 全量热更新词典
+     */
     public void loadDictWord() {
         List<DictWord> dictWords = getAllDictWords();
         setPreDictWords(dictWords);
         knowledgeBaseService.reloadAllData(dictWords);
     }
 
+    /**
+     * 全量热更新词典--增加对比全量词典功能
+     * DictionaryReloadTask.reloadKnowledge 每分钟定时执行
+     */
     public void reloadDictWord() {
         long startTime = System.currentTimeMillis();
         List<DictWord> dictWords = getAllDictWords();
@@ -53,13 +62,26 @@ public class DictWordService {
         log.info("Dictionary has been regularly reloaded in {} milliseconds", duration);
     }
 
+    /**
+     * 这个的维度、指标等 获取 词条会返回多条(
+     * 其中有多个别名词条、
+     * reversed反转词条
+     *  --支持后缀检索(例如:“苹果手机”,关键字“手机”,能检索到“苹果手机”
+     *  原理:词条单词“苹果手机”--reversed-->“机手果苹”,检索关键字“手机”--reversed-->“机手”,然后检索 ))
+     * 正常词条
+     * @return
+     */
     public List<DictWord> getAllDictWords() {
         SemanticSchema semanticSchema = schemaService.getSemanticSchema();
 
         List<DictWord> words = new ArrayList<>();
-
+        //1- 维度name nature:_{modelId}_{dimId}_dimension 词频100000L
+        //2- 维度别名  nature:_{modelId}_{dimId}_dimension 词频100000L
+        //3- reverse维度name  nature:_{modelId}_{dimId}_suffix_dimension 词频100000L
         addWordsByType(DictWordType.DIMENSION, semanticSchema.getDimensions(), words);
+        //同维度 词性后缀:metric
         addWordsByType(DictWordType.METRIC, semanticSchema.getMetrics(), words);
+        //1- 维度List<DimValueMap> 中的bizName+alias列表每个词汇 nature:_{modelId}_{dimId} 词频100000L
         addWordsByType(DictWordType.VALUE, semanticSchema.getDimensionValues(), words);
         addWordsByType(DictWordType.TERM, semanticSchema.getTerms(), words);
         return words;

@@ -11,6 +11,7 @@ import java.util.Set;
 public class MetricSchemaResp extends MetricResp {
 
     private Long useCnt = 0L;
+    // 针对当前指标 表达式内的字段进行收集,见:MetricExpressionParser
     private Set<String> fields = Sets.newHashSet();
 
     @Override

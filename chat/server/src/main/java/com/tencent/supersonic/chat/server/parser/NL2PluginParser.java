@@ -20,6 +20,7 @@ public class NL2PluginParser implements ChatQueryParser {
             return;
         }
 
+        // EmbeddingRecallRecognizer
         pluginRecognizers.forEach(pluginRecognizer -> {
             pluginRecognizer.recognize(parseContext);
             log.info("{} recallResult:{}", pluginRecognizer.getClass().getSimpleName(),

@@ -28,10 +28,13 @@ public abstract class DetailSemanticQuery extends RuleSemanticQuery {
         if (!needFillDateConf(chatQueryContext)) {
             return;
         }
+        //dataSetId的schema中存在分区时间维度schema 则需要时间配置,这里填充DateConf
         Map<Long, DataSetSchema> dataSetSchemaMap =
                 chatQueryContext.getSemanticSchema().getDataSetSchemaMap();
         DataSetSchema dataSetSchema = dataSetSchemaMap.get(parseInfo.getDataSetId());
+        // 优先使用数据集下的时间默认配置
         TimeDefaultConfig timeDefaultConfig = dataSetSchema.getDetailTypeTimeDefaultConfig();
+        // !!!一个数据集不能出现多个不同的分区时间维度,因为这里只获取一个
         SchemaElement partitionDimension = dataSetSchema.getPartitionDimension();
 
         if (Objects.nonNull(partitionDimension) && Objects.nonNull(timeDefaultConfig)

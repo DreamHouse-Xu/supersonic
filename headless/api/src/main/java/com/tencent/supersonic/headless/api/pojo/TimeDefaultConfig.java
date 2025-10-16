@@ -17,6 +17,11 @@ public class TimeDefaultConfig implements Serializable {
     private Integer unit = 1;
 
     private DatePeriodEnum period = DatePeriodEnum.DAY;
-
+    // a single date at N days ago
+    //LAST,
+    // a period of date from N days ago to today
+    //RECENT,
+    // a period of date from the first day of current month/year to today
+    //CURRENT
     private TimeMode timeMode = TimeMode.LAST;
 }

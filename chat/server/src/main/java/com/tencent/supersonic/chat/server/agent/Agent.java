@@ -42,6 +42,16 @@ public class Agent extends RecordInfo {
     private List<String> viewOrgs = Lists.newArrayList();
     private Integer isOpen = 0;
 
+    /**
+     * toolConfig: { "tools": [{
+     * "dataSetIds": [1],
+     * "id": "1",
+     * "type": "DATASET"// `AgentToolType`:DATASET("Text2SQL数据集"), PLUGIN("第三方插件")
+     * }] }
+     * 
+     * @param type
+     * @return
+     */
     public List<String> getTools(AgentToolType type) {
         Map<String, Object> map = JSONObject.parseObject(toolConfig, Map.class);
         if (CollectionUtils.isEmpty(map) || map.get("tools") == null) {

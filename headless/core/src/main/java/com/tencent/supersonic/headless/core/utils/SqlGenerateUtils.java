@@ -70,11 +70,23 @@ public class SqlGenerateUtils {
         return "";
     }
 
+    /**
+     * 通过structQuery 生成select 字段 sql片段
+     * 1、N个聚合函数字面量
+     * 2、N个group by 字段
+     * 3、N个group by 字段+N个聚合函数字面量
+     * @param structQuery
+     * @return
+     */
     public String getSelect(StructQuery structQuery) {
+        // 这里聚合函数字面量作为 select filed,多个使用','隔开
         String aggStr = structQuery.getAggregators().stream().map(this::getSelectField)
                 .collect(Collectors.joining(","));
+        // 默认使用group by 字段作为select 字段,多个使用','隔开
         String result = String.join(",", structQuery.getGroups());
+
         if (StringUtils.isNotBlank(aggStr)) {
+            // 如果聚合函数字面量存在 & group by 字段存在,则平装在一起
             if (!CollectionUtils.isEmpty(structQuery.getGroups())) {
                 result = String.join(",", structQuery.getGroups()) + "," + aggStr;
             } else {
@@ -100,6 +112,13 @@ public class SqlGenerateUtils {
         return result;
     }
 
+    /**
+     * 如果为COUNT_DISTINCT 聚合函数名称: count(distinct column)
+     * 如果聚合函数没有参数: aggFunc(column)
+     * 如果聚合函数有参数: aggFunc(column, args)
+     * @param agg
+     * @return
+     */
     public String getSelectField(final Aggregator agg) {
         if (AggOperatorEnum.COUNT_DISTINCT.equals(agg.getFunc())) {
             return "count(distinct " + agg.getColumn() + " ) ";

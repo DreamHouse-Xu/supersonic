@@ -26,23 +26,34 @@ import static com.tencent.supersonic.common.pojo.Constants.DEFAULT_METRIC_LIMIT;
 public class SemanticParseInfo implements Serializable {
 
     private Integer id;
+    // 规则语义解析:DETAIL_DIMENSION、DETAIL_VALUE、METRIC_FILTER、METRIC_GROUPBY、METRIC_MODEL、METRIC_ORDERBY
+    // 大模型语义解析:LLM_S2SQL
+    // 如果agent没有配置任何tools,则设置为:"PLAIN_TEXT"
+    // 如果是插件语义解析:plugin type WEB_PAGE WEB_SERVICE
     private String queryMode = "";
+    // datasetId 的查询配置
     private QueryConfig queryConfig;
+    // 见语义解析:QueryTypeParser
+    // 查询类型:DETAIL、AGGREGATE
     private QueryType queryType;
 
     private SchemaElement dataSet;
+    //添加通过匹配的维度/指标 from elementMatches:List<SchemaElementMatch>
     private Set<SchemaElement> metrics = Sets.newTreeSet(new SchemaNameLengthComparator());
     private Set<SchemaElement> dimensions = Sets.newTreeSet(new SchemaNameLengthComparator());
-
+    // 1、在语义解析阶段:通过匹配的维度值列表(schema Match from elementMatches:List<SchemaElementMatch>),添加进来的维度过滤
     private Set<QueryFilter> dimensionFilters = Sets.newHashSet();
+    // 在语义解析阶段没有用上
     private Set<QueryFilter> metricFilters = Sets.newHashSet();
     private FilterType filterType = FilterType.AND;
-
+    //见AggregateTypeParser
     private AggregateTypeEnum aggType = AggregateTypeEnum.NONE;
     private Set<Order> orders = Sets.newHashSet();
     private long limit = DEFAULT_DETAIL_LIMIT;
     private double score;
+    // 对应BaseSemanticQuery实例的schema match
     private List<SchemaElementMatch> elementMatches = Lists.newArrayList();
+    // 如果数据集上有分区时间字段,则会设置(构建DateConf的时候,还要看具体是MetricSemanticQuery还是DetailSemanticQuery语义查询)
     private DateConf dateInfo;
     private SqlInfo sqlInfo = new SqlInfo();
     private String textInfo;
@@ -113,7 +124,7 @@ public class SemanticParseInfo implements Serializable {
             implements Comparator<SchemaElement>, Serializable {
         @Override
         public int compare(SchemaElement o1, SchemaElement o2) {
-            if (o1.getOrder() != o2.getOrder()) {
+            if (o1.getOrder() != o2.getOrder()) {//如果 order 值不同，直接按数值大小排序,order 值较小的元素排在前面
                 if (o1.getOrder() < o2.getOrder()) {
                     return -1;
                 } else {
@@ -122,10 +133,10 @@ public class SemanticParseInfo implements Serializable {
             }
             int len1 = o1.getName().length();
             int len2 = o2.getName().length();
-            if (len1 != len2) {
-                return len1 - len2;
+            if (len1 != len2) {//order 相同时按名称长度不一样
+                return len1 - len2;//名称较短的元素排在前面
             } else {
-                return o1.getName().compareTo(o2.getName());
+                return o1.getName().compareTo(o2.getName());//ASCII码较小的字符排在前面
             }
         }
     }
@@ -137,6 +148,10 @@ public class SemanticParseInfo implements Serializable {
         return dataSet.getDataSetId();
     }
 
+    /**
+     * 如果详情类型默认配置不为空,则取它的limit,否则默认500
+     * @return
+     */
     public long getDetailLimit() {
         long limit = DEFAULT_DETAIL_LIMIT;
         if (Objects.nonNull(queryConfig)

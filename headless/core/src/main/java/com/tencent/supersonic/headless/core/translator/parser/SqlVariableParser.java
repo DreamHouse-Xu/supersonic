@@ -21,6 +21,10 @@ public class SqlVariableParser implements QueryParser {
         return Objects.nonNull(queryStatement.getStructQuery()) && !queryStatement.getIsS2SQL();
     }
 
+    /**
+     * 针对数据模型 定义为 SQL查询方式的,进行sql变量赋值给本体
+     * @param queryStatement
+     */
     @Override
     public void parse(QueryStatement queryStatement) {
         SemanticSchemaResp semanticSchemaResp = queryStatement.getSemanticSchema();
@@ -29,12 +33,12 @@ public class SqlVariableParser implements QueryParser {
             return;
         }
         for (ModelResp modelResp : modelResps) {
-            if (ModelDefineType.SQL_QUERY.getName()
-                    .equalsIgnoreCase(modelResp.getModelDetail().getQueryType())) {
-                String sqlParsed =
-                        SqlVariableParseUtils.parse(modelResp.getModelDetail().getSqlQuery(),
+            if (ModelDefineType.SQL_QUERY.getName().equalsIgnoreCase(modelResp.getModelDetail().getQueryType())) {
+                String sqlParsed = SqlVariableParseUtils.parse(
+                                modelResp.getModelDetail().getSqlQuery(),
                                 modelResp.getModelDetail().getSqlVariables(),
                                 queryStatement.getStructQuery().getParams());
+                // 通过数据模型bizName获取本体数据模型中的详情&设置替换变量后的sql
                 ModelResp dataModel =
                         queryStatement.getOntology().getModelMap().get(modelResp.getBizName());
                 dataModel.getModelDetail().setSqlQuery(sqlParsed);

@@ -36,7 +36,9 @@ public class QueryUtils {
             SemanticSchemaResp semanticSchemaResp) {
         Map<String, MetricResp> metricRespMap = createMetricRespMap(semanticSchemaResp);
         Map<String, DimensionResp> dimensionRespMap = createDimRespMap(semanticSchemaResp);
+        // 指标/维度bizName -name 映射
         Map<String, String> namePair = new HashMap<>();
+        // 指标/维度bizName - 语义类型semanticType(指标:NUMBER/维度:CATEGORY, ID, DATE, NUMBER)
         Map<String, String> nameTypePair = new HashMap<>();
         populateNamePairs(semanticSchemaResp, namePair, nameTypePair);
         List<QueryColumn> columns = semanticQueryResp.getColumns();

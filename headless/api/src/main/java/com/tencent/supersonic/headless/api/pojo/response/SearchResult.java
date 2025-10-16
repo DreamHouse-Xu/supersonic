@@ -13,9 +13,9 @@ import java.util.Objects;
 @Getter
 @Builder
 public class SearchResult {
-
+    // 这个是 包含 匹配的文本(输出)
     private String recommend;
-
+    // 这个是匹配的文本(输出)
     private String subRecommend;
 
     private Long dataSetId;

@@ -12,6 +12,13 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 向量库类型:s2.embedding.store.provider:EmbeddingStoreType.IN_MEMORY
+ * BaseUrl:s2.embedding.store.base.url:“” ApiKey:s2.embedding.store.api.key:“”
+ * 持久化路径:s2.embedding.store.persist.path:“” 超时时间(秒):s2.embedding.store.timeout:60
+ * 向量维度:s2.embedding.store.dimension:“” DatabaseName:s2.embedding.store.database.name:“”
+ * 端口:s2.embedding.store.port:“” 用户名:s2.embedding.store.user:“” 密码:s2.embedding.store.password:“”
+ */
 @Service("EmbeddingStoreParameterConfig")
 @Slf4j
 public class EmbeddingStoreParameterConfig extends ParameterConfig {

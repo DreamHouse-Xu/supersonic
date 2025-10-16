@@ -32,14 +32,15 @@ public class QueryFilterMapper extends BaseMapper {
     public void doMap(ChatQueryContext chatQueryContext) {
         Set<Long> dataSetIds = chatQueryContext.getRequest().getDataSetIds();
         SchemaMapInfo schemaMapInfo = chatQueryContext.getMapInfo();
+        // 把不在dataSetIds中的数据集对应的List<SchemaElementMatch> clear
         clearOtherSchemaElementMatch(dataSetIds, schemaMapInfo);
         for (Long dataSetId : dataSetIds) {
-            List<SchemaElementMatch> schemaElementMatches =
-                    schemaMapInfo.getMatchedElements(dataSetId);
+            List<SchemaElementMatch> schemaElementMatches =  schemaMapInfo.getMatchedElements(dataSetId);
             if (schemaElementMatches == null) {
                 schemaElementMatches = Lists.newArrayList();
                 schemaMapInfo.setMatchedElements(dataSetId, schemaElementMatches);
             }
+
             addValueSchemaElementMatch(dataSetId, chatQueryContext, schemaElementMatches);
         }
     }
@@ -53,28 +54,44 @@ public class QueryFilterMapper extends BaseMapper {
         }
     }
 
-    private void addValueSchemaElementMatch(Long dataSetId, ChatQueryContext chatQueryContext,
-            List<SchemaElementMatch> candidateElementMatches) {
+    private void addValueSchemaElementMatch(
+            Long dataSetId,
+            ChatQueryContext chatQueryContext,
+            List<SchemaElementMatch> candidateElementMatches //dataSetId 单个数据集id对应的匹配schema项列表
+    ) {
         QueryFilters queryFilters = chatQueryContext.getRequest().getQueryFilters();
         if (queryFilters == null || CollectionUtils.isEmpty(queryFilters.getFilters())) {
             return;
         }
         for (QueryFilter filter : queryFilters.getFilters()) {
+            // 当前数据集ID对应的匹配schema项列表中的 *维度值*类型的schema项 是否等于filter中的(elementId,value)
             if (checkExistSameValueSchemaElementMatch(filter, candidateElementMatches)) {
                 continue;
             }
-            SchemaElement element = SchemaElement.builder().id(filter.getElementID())
-                    .name(String.valueOf(filter.getValue())).type(SchemaElementType.VALUE)
-                    .bizName(filter.getBizName()).dataSetId(dataSetId).build();
-            SchemaElementMatch schemaElementMatch = SchemaElementMatch.builder().element(element)
+            SchemaElement element = SchemaElement.builder()
+                    .id(filter.getElementID())
+                    .name(String.valueOf(filter.getValue()))
+                    .type(SchemaElementType.VALUE)
+                    .bizName(filter.getBizName())
+                    .dataSetId(dataSetId).build();
+            SchemaElementMatch schemaElementMatch = SchemaElementMatch.builder()
+                    .element(element)
                     .frequency(BaseWordBuilder.DEFAULT_FREQUENCY)
-                    .word(String.valueOf(filter.getValue())).similarity(similarity)
+                    .word(String.valueOf(filter.getValue()))
+                    .similarity(similarity)
                     .detectWord(Constants.EMPTY).build();
             candidateElementMatches.add(schemaElementMatch);
         }
         chatQueryContext.getMapInfo().setMatchedElements(dataSetId, candidateElementMatches);
     }
 
+    /**
+     *
+     *
+     * @param queryFilter
+     * @param schemaElementMatches
+     * @return
+     */
     private boolean checkExistSameValueSchemaElementMatch(QueryFilter queryFilter,
             List<SchemaElementMatch> schemaElementMatches) {
         List<SchemaElementMatch> valueSchemaElements = schemaElementMatches.stream()
@@ -83,8 +100,7 @@ public class QueryFilterMapper extends BaseMapper {
                 .collect(Collectors.toList());
         for (SchemaElementMatch schemaElementMatch : valueSchemaElements) {
             if (schemaElementMatch.getElement().getId().equals(queryFilter.getElementID())
-                    && schemaElementMatch.getWord()
-                            .equals(String.valueOf(queryFilter.getValue()))) {
+                    && schemaElementMatch.getWord().equals(String.valueOf(queryFilter.getValue()))) {
                 return true;
             }
         }

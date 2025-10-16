@@ -21,6 +21,7 @@ public class ChatController {
     @Autowired
     private ChatManageService chatService;
 
+    // 创建会话
     @PostMapping("/save")
     public Boolean save(@RequestParam(value = "chatName") String chatName,
             @RequestParam(value = "agentId", required = false) Integer agentId,
@@ -28,7 +29,7 @@ public class ChatController {
         chatService.addChat(UserHolder.findUser(request, response), chatName, agentId);
         return true;
     }
-
+    // 获取所有会话
     @GetMapping("/getAll")
     public List<ChatDO> getAllChats(
             @RequestParam(value = "agentId", required = false) Integer agentId,
@@ -36,14 +37,14 @@ public class ChatController {
         String userName = UserHolder.findUser(request, response).getName();
         return chatService.getAll(userName, agentId);
     }
-
+    //删除会话
     @PostMapping("/delete")
     public Boolean deleteChat(@RequestParam(value = "chatId") long chatId,
             HttpServletRequest request, HttpServletResponse response) {
         String userName = UserHolder.findUser(request, response).getName();
         return chatService.deleteChat(chatId, userName);
     }
-
+    //修改会话名称
     @PostMapping("/updateChatName")
     public Boolean updateChatName(@RequestParam(value = "chatId") Long chatId,
             @RequestParam(value = "chatName") String chatName, HttpServletRequest request,

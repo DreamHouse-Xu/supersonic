@@ -27,8 +27,10 @@ public class QueryNLReq extends SemanticQueryReq implements Serializable {
     private Text2SQLType text2SQLType = Text2SQLType.LLM_OR_RULE;
     private MapModeEnum mapModeEnum = MapModeEnum.STRICT;
     private QueryDataType queryDataType = QueryDataType.ALL;
+    // 来自agent中的chatAppConfig
     private Map<String, ChatApp> chatAppConfig;
-    private List<Text2SQLExemplar> dynamicExemplars = Lists.newArrayList();
+    // 大模型LLM 语义解析前,先通过输入文本对当前agentId 进行向量检索 见NL2SQLParser.parse
+    private List<Text2SQLExemplar> dynamicExemplars = Lists.newArrayList();//向量中的动态样例
     private SemanticParseInfo contextParseInfo;
     private SemanticParseInfo selectedParseInfo;
     private boolean descriptionMapped;

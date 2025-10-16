@@ -23,12 +23,9 @@ public class ModelYamlManager {
         DataModelYamlTpl dataModelYamlTpl = new DataModelYamlTpl();
         dataModelYamlTpl.setType(databaseResp.getType());
         BeanUtils.copyProperties(modelDetail, dataModelYamlTpl);
-        dataModelYamlTpl.setIdentifiers(modelDetail.getIdentifiers().stream()
-                .map(ModelYamlManager::convert).collect(Collectors.toList()));
-        dataModelYamlTpl.setDimensions(modelDetail.getDimensions().stream()
-                .map(ModelYamlManager::convert).collect(Collectors.toList()));
-        dataModelYamlTpl.setMeasures(modelDetail.getMeasures().stream()
-                .map(ModelYamlManager::convert).collect(Collectors.toList()));
+        dataModelYamlTpl.setIdentifiers(modelDetail.getIdentifiers().stream().map(ModelYamlManager::convert).collect(Collectors.toList()));
+        dataModelYamlTpl.setDimensions(modelDetail.getDimensions().stream().map(ModelYamlManager::convert).collect(Collectors.toList()));
+        dataModelYamlTpl.setMeasures(modelDetail.getMeasures().stream().map(ModelYamlManager::convert).collect(Collectors.toList()));
         dataModelYamlTpl.setName(modelResp.getBizName());
         dataModelYamlTpl.setSourceId(modelResp.getDatabaseId());
         if (modelDetail.getQueryType().equalsIgnoreCase(ModelDefineType.SQL_QUERY.getName())) {

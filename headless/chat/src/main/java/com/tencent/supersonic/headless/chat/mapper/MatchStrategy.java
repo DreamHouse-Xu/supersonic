@@ -13,6 +13,13 @@ import java.util.Set;
  */
 public interface MatchStrategy<T extends MapResult> {
 
+    /**
+     *
+     * @param chatQueryContext
+     * @param terms
+     * @param detectDataSetIds chatQueryContext.getRequest().getDataSetIds()
+     * @return
+     */
     Map<MatchText, List<T>> match(ChatQueryContext chatQueryContext, List<S2Term> terms,
             Set<Long> detectDataSetIds);
 }

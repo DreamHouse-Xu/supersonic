@@ -19,14 +19,17 @@ import java.util.stream.Collectors;
 @Data
 public class LLMReq {
     private Long queryId;
+    // 用户输入的查询文本
     private String queryText;
     private LLMSchema schema;
     private List<Term> terms;
     private String currentDate;
     private String priorExts;
+    // LLM解析生成S2SQL策略 默认:ONE_PASS_SELF_CONSISTENCY通过投票方式一步生成sql
     private SqlGenType sqlGenType;
     private Map<String, ChatApp> chatAppConfig;
     private String customPrompt;
+    // 在进行大模型 语义解析前,通过queryCtx.getRequest().getDynamicExemplars()写入
     private List<Text2SQLExemplar> dynamicExemplars;
 
     @Data
@@ -41,10 +44,15 @@ public class LLMReq {
         private String databaseVersion;
         private Long dataSetId;
         private String dataSetName;
+        // mapper过后的匹配指标schema
         private List<SchemaElement> metrics;
+        // mapper过后的匹配维度schema
         private List<SchemaElement> dimensions;
+        // apper过后的匹配的schema type== SchemaElementType.ID 或VALUE
         private List<ElementValue> values;
+        // 分区时间维度schema
         private SchemaElement partitionTime;
+        //主键primary_key维度schema
         private SchemaElement primaryKey;
 
         public List<String> getFieldNameList() {

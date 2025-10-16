@@ -46,10 +46,14 @@ public class QueryStructReq extends SemanticQueryReq {
 
     private List<SchemaElement> dimensions = new ArrayList<>();
     private List<String> groups = new ArrayList<>();
+    // 聚合字段列表,例如:指标聚合
     private List<Aggregator> aggregators = new ArrayList<>();
     private List<Order> orders = new ArrayList<>();
+    // 维度:数据过滤条件列表 ---通过维度类型的字典配置构建出来的Filter
     private List<Filter> dimensionFilters = new ArrayList<>();
+    // 指标:数据过滤条件列表
     private List<Filter> metricFilters = new ArrayList<>();
+    // 日期字段过滤条件
     private DateConf dateInfo;
     private long limit = Constants.DEFAULT_DETAIL_LIMIT;
     private QueryType queryType = QueryType.DETAIL;
@@ -130,7 +134,7 @@ public class QueryStructReq extends SemanticQueryReq {
 
     /**
      * convert queryStructReq to QueryS2SQLReq
-     *
+     * 借助jsqlparser二方包构建sql
      * @return
      */
     public QuerySqlReq convert(boolean isBizName) {
@@ -176,6 +180,11 @@ public class QueryStructReq extends SemanticQueryReq {
         return addWhereClauses(select.toString(), queryStructReq, isBizName);
     }
 
+    /**
+     * 这里只针对group by字段 + 聚合字段作为select item
+     * @param queryStructReq
+     * @return
+     */
     private List<SelectItem<?>> buildSelectItems(QueryStructReq queryStructReq) {
         List<SelectItem<?>> selectItems = new ArrayList<>();
         List<String> groups = queryStructReq.getGroups();

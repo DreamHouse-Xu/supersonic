@@ -13,6 +13,7 @@ public class QueryColumn {
     private String type;
     private String bizName;
     private String nameEn;
+    // 语义类型 SemanticType:CATEGORY, ID, DATE, NUMBER
     private String showType;
     private Boolean authorized = true;
     private String dataFormatType;

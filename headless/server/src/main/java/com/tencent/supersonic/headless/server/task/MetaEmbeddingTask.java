@@ -59,7 +59,9 @@ public class MetaEmbeddingTask implements CommandLineRunner {
         embeddingStorePersistFile();
     }
 
-    /** * reload meta embedding */
+    /**
+     * * reload meta embedding 每2小时执行一次任务
+     */
     @Scheduled(cron = "${s2.reload.meta.embedding.corn:0 0 */2 * * ?}")
     public void reloadMetaEmbedding() {
         long startTime = System.currentTimeMillis();

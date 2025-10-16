@@ -60,6 +60,18 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                     #Retrieved Metrics/Dimensions: {{retrievedInfo}}
                     #Output:""";
 
+    /**
+     * BaseMatchStrategy.match(ChatQueryContext chatQueryContext, List<S2Term> terms,Set<Long> detectDataSetIds)
+     *      this.detect(ChatQueryContext chatQueryContext, List<S2Term> terms,Set<Long> detectDataSetIds)
+     *          super.detect(chatQueryContext, terms, detectDataSetIds)
+     *              this.detectByBatch(ChatQueryContext chatQueryContext,Set<Long> detectDataSetIds, Set<String> detectSegments)
+     *                  this.detectByBatch(chatQueryContext, detectDataSetIds, detectSegments, false)
+     * 重写了BatchMatchStrategy 的detect
+     * @param chatQueryContext
+     * @param terms
+     * @param detectDataSetIds
+     * @return
+     */
     @Override
     public List<EmbeddingResult> detect(ChatQueryContext chatQueryContext, List<S2Term> terms,
             Set<Long> detectDataSetIds) {
@@ -70,12 +82,20 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
         }
 
         // 1. Base detection
+        // 先通过 BatchMatchStrategy.detect() 方法指定步长滑动窗口subStr 用户输入字符串
+        // 最终调用detectByBatch方法
+        // --- 先把detectSegments 按配置参数大小分批
+        // --- 针对每一批创建对应的任务,然后通过detectByQueryTextsSub 执行向量化检索
+        // --- 最终调用BaseMatchStrategy.selectResultInOneRound 把每一批次智能合并(相同的结果,按相似度高的保留,低的淘汰)
         List<EmbeddingResult> baseResults = super.detect(chatQueryContext, terms, detectDataSetIds);
 
+        // embedding的结果再通过一次LLM来筛选，这时候忽略各个向量阀值 默认为false
+        // s2.mapper.embedding.use-llm-enhance
         boolean useLLM =
                 Boolean.parseBoolean(mapperConfig.getParameterValue(EMBEDDING_MAPPER_USE_LLM));
 
-        // 2. LLM enhanced detection
+        // 2. LLM enhanced detection (增强) 本质上还是要经过向量检索,只是最后通过大模型筛选,
+        // 但向量检索前通过词库进行分割查询文本(和上面不一样)
         if (useLLM) {
             List<EmbeddingResult> llmResults = detectWithLLM(chatQueryContext, detectDataSetIds);
             if (!CollectionUtils.isEmpty(llmResults)) {
@@ -89,6 +109,9 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
 
     /**
      * Perform enhanced detection using LLM
+     * BaseMatchStrategy.match(ChatQueryContext chatQueryContext, List<S2Term> terms,Set<Long> detectDataSetIds)
+     *      this.detect(ChatQueryContext chatQueryContext, List<S2Term> terms,Set<Long> detectDataSetIds)
+     *      this.detectWithLLM(chatQueryContext, detectDataSetIds)
      */
     private List<EmbeddingResult> detectWithLLM(ChatQueryContext chatQueryContext,
             Set<Long> detectDataSetIds) {
@@ -99,6 +122,7 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
             }
 
             // Get segmentation results
+            // 对输入字符串按分词 & 按指定配置词性 过滤
             Set<String> detectSegments = extractValidSegments(queryText);
             if (CollectionUtils.isEmpty(detectSegments)) {
                 log.info("No valid segments found for text: {}", queryText);
@@ -116,6 +140,7 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
      * Extract valid word segments by filtering out unwanted word natures
      */
     private Set<String> extractValidSegments(String text) {
+        // 使用LLM召回二次处理时对问题分词词性的控制 默认:'v', 'd', 'a'
         List<String> natureList = Arrays.asList(StringUtils.split(
                 mapperConfig.getParameterValue(EMBEDDING_MAPPER_ALLOWED_SEGMENT_NATURE), ","));
         return HanlpHelper.getSegment().seg(text).stream()
@@ -141,6 +166,7 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
     public List<EmbeddingResult> detectByBatch(ChatQueryContext chatQueryContext,
             Set<Long> detectDataSetIds, Set<String> detectSegments, boolean useLlm) {
         Set<EmbeddingResult> results = ConcurrentHashMap.newKeySet();
+        // 批量向量召回文本请求个数 默认:50
         int embeddingMapperBatch = Integer
                 .valueOf(mapperConfig.getParameterValue(MapperConfig.EMBEDDING_MAPPER_BATCH));
 
@@ -149,14 +175,14 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
                 .filter(StringUtils::isNotBlank).collect(Collectors.toList());
 
         // Partition queries into sub-lists for batch processing
+        // 这里通过配置项EMBEDDING_MAPPER_BATCH embeddingMapperBatch 进行分批
         List<List<String>> queryTextsSubList =
                 Lists.partition(queryTextsList, embeddingMapperBatch);
 
         // Create and execute tasks for each batch
         List<Callable<Void>> tasks = new ArrayList<>();
         for (List<String> queryTextsSub : queryTextsSubList) {
-            tasks.add(
-                    createTask(chatQueryContext, detectDataSetIds, queryTextsSub, results, useLlm));
+            tasks.add(createTask(chatQueryContext, detectDataSetIds, queryTextsSub, results, useLlm));
         }
         executeTasks(tasks);
 
@@ -214,19 +240,27 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
      * @param useLlm Whether to use LLM
      * @return List of embedding results for this batch
      */
-    private List<EmbeddingResult> detectByQueryTextsSub(Set<Long> detectDataSetIds,
-            List<String> queryTextsSub, ChatQueryContext chatQueryContext, boolean useLlm) {
+    private List<EmbeddingResult> detectByQueryTextsSub(
+            Set<Long> detectDataSetIds,
+            List<String> queryTextsSub,
+            ChatQueryContext chatQueryContext,
+            boolean useLlm) {
+        // 获取数据库上所有online的数据集的详情中的dataSetModelConfigs 所有数据模型id 与数据集id列表的映射关系
         Map<Long, List<Long>> modelIdToDataSetIds = chatQueryContext.getModelIdToDataSetIds();
 
         // Get configuration parameters
+        // 向量召回相似度阈值 默认0.9
         double threshold =
                 Double.parseDouble(mapperConfig.getParameterValue(EMBEDDING_MAPPER_THRESHOLD));
+        // 批量向量召回文本返回结果个数 默认5
         int embeddingNumber =
                 Integer.parseInt(mapperConfig.getParameterValue(EMBEDDING_MAPPER_NUMBER));
+        // 向量召回相似度阈值在动态调整中的最低值 默认10
         int embeddingRoundNumber =
                 Integer.parseInt(mapperConfig.getParameterValue(EMBEDDING_MAPPER_ROUND_NUMBER));
 
         // Build and execute query
+        // 对用户输入的字符片段集合进行向量召回
         RetrieveQuery retrieveQuery = RetrieveQuery.builder().queryTextsList(queryTextsSub).build();
         List<RetrieveQueryResult> retrieveQueryResults = metaEmbeddingService.retrieveQuery(
                 retrieveQuery, embeddingNumber, modelIdToDataSetIds, detectDataSetIds);
@@ -236,13 +270,22 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
         }
 
         // Process results
+        // peek:用于对流中的每个元素执行操作，但不改变元素本身::::主要用于调试、日志记录或副作用操作,
+        // 这里是*副作用*,对RetrieveQueryResult.retrieval 进行过滤
         List<EmbeddingResult> collect = retrieveQueryResults.stream().peek(result -> {
+            // 如果不使用LLM且检索结果不为空，则过滤掉相似度低于阈值且查询不包含检索词的结果
             if (!useLlm && CollectionUtils.isNotEmpty(result.getRetrieval())) {
-                result.getRetrieval()
-                        .removeIf(retrieval -> !result.getQuery().contains(retrieval.getQuery())
-                                && retrieval.getSimilarity() < threshold);
+                result.getRetrieval().removeIf(retrieval ->
+                // 过滤条件：
+                // 1. 查询文本(输入)不包含(输出)检索词
+                !result.getQuery().contains(retrieval.getQuery())
+                        // 且 2. 相似度低于设定阈值
+                        && retrieval.getSimilarity() < threshold);
             }
-        }).filter(result -> CollectionUtils.isNotEmpty(result.getRetrieval()))
+        })
+                // 过滤掉检索结果为空的查询
+                .filter(result -> CollectionUtils.isNotEmpty(result.getRetrieval()))
+                // 将每个查询结果中的检索项转换为EmbeddingResult对象
                 .flatMap(result -> result.getRetrieval().stream()
                         .map(retrieval -> convertToEmbeddingResult(result, retrieval)))
                 .collect(Collectors.toList());
@@ -264,7 +307,9 @@ public class EmbeddingMatchStrategy extends BatchMatchStrategy<EmbeddingResult> 
             Retrieval retrieval) {
         EmbeddingResult embeddingResult = new EmbeddingResult();
         BeanUtils.copyProperties(retrieval, embeddingResult);
+        // 这里把queryResult.getQuery() 检索的字符片段(输入) 赋给 embeddingResult.setDetectWord()
         embeddingResult.setDetectWord(queryResult.getQuery());
+        // 这里把retrieval.getQuery() 检索匹配后的的文本(输出) 赋给 embeddingResult.setName()
         embeddingResult.setName(retrieval.getQuery());
 
         // Convert metadata to string values

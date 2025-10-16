@@ -30,6 +30,7 @@ import java.util.stream.Collectors;
 public class SearchService {
 
     public static final int SEARCH_SIZE = 200;
+    // 加载自定义路径词典的时候,或者运行时添加词汇的时候,会写入trie,这个trie是一种字典树,这里存储了字符串
     private static BinTrie<List<String>> trie;
     private static BinTrie<List<String>> suffixTrie;
 
@@ -106,7 +107,8 @@ public class SearchService {
         return hanlpMapResults.stream().peek(hanlpMapResult -> {
             List<String> natures = hanlpMapResult.getNatures().stream()
                     .map(nature -> NatureHelper.changeModel2DataSet(nature, modelIdToDataSetIds))
-                    .flatMap(Collection::stream).filter(nature -> {
+                    .flatMap(Collection::stream)
+                    .filter(nature -> {
                         if (CollectionUtils.isEmpty(detectDataSetIds)) {
                             return true;
                         }
@@ -153,6 +155,11 @@ public class SearchService {
         suffixTrie = new BinTrie<>();
     }
 
+    /**
+     * BinTrie:trie word词 --- 词性name列表
+     * @param key word词
+     * @param attribute word词属性
+     */
     public static void put(String key, CoreDictionary.Attribute attribute) {
         trie.put(key, getValue(attribute.nature));
     }

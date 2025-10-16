@@ -22,11 +22,12 @@ public class MetricResp extends SchemaItem {
 
     private Long modelId;
 
+    // 以下是数据模型设置的值
     private Long domainId;
-
     private String modelBizName;
-
     private String modelName;
+    private boolean containsPartitionDimensions;// 对应模型中的详情是否存在维度类型为==DimensionType.partition_time的维度
+    private String defaultAgg;// 如果指标定义类型是:MEASURE,则取数据模型详情中度量列表对应的agg值
 
     // ATOMIC DERIVED
     private String type;
@@ -39,6 +40,15 @@ public class MetricResp extends SchemaItem {
 
     private List<String> classifications;
 
+    /**
+     * {
+     *         "drillDownDimensions": [{。 -- 关联`用户部门`数据模型的`部门`维度记录?????
+     *           "dimensionId": 1,
+     *           "inheritedFromModel": false,
+     *           "necessary": false
+     *         }]
+     *       }
+     */
     private RelateDimension relateDimension;
 
     private boolean hasAdminRes = false;
@@ -61,9 +71,8 @@ public class MetricResp extends SchemaItem {
 
     private double similarity;
 
-    private String defaultAgg;
 
-    private boolean containsPartitionDimensions;
+
 
     public void setMetricDefinition(MetricDefineType type, MetricDefineParams params) {
         if (MetricDefineType.MEASURE.equals(type)) {

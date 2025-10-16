@@ -35,10 +35,15 @@ public class DetailValueQuery extends DetailSemanticQuery {
         super.fillParseInfo(chatQueryContext, dataSetId);
 
         DataSetSchema dataSetSchema = chatQueryContext.getDataSetSchema(dataSetId);
-        parseInfo.getDimensions().addAll(dataSetSchema.getDimensions());
+        parseInfo.getDimensions().addAll(dataSetSchema.getDimensions());//这里是Set<SchemaElement> 不会重复
         parseInfo.getDimensions().forEach(
-                d -> parseInfo.getElementMatches().add(SchemaElementMatch.builder().element(d)
-                        .word(d.getName()).similarity(0).detectWord(d.getName()).build()));
+                d -> parseInfo.getElementMatches().add(
+                        SchemaElementMatch.builder()
+                                .element(d)
+                                .word(d.getName())
+                                .similarity(0)// 因为是默认添加，非匹配识别
+                                .detectWord(d.getName())
+                                .build()));
 
     }
 

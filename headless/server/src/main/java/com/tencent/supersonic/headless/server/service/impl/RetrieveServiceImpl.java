@@ -66,6 +66,7 @@ public class RetrieveServiceImpl implements RetrieveService {
         SemanticSchema semanticSchemaDb =
                 schemaService.getSemanticSchema(queryNLReq.getDataSetIds());
         Map<Long, String> dataSetIdToName = semanticSchemaDb.getDataSetIdToName();
+        // 指定数据集id列表获取数据模型id -数据集id列表的关系
         Map<Long, List<Long>> modelIdToDataSetIds = dataSetService.getModelIdToDataSetIds(
                 new ArrayList<>(dataSetIdToName.keySet()), User.getDefaultUser());
 
@@ -75,8 +76,9 @@ public class RetrieveServiceImpl implements RetrieveService {
         Set<Long> dataSetIds = queryNLReq.getDataSetIds();
 
         ChatQueryContext chatQueryContext = new ChatQueryContext(queryNLReq);
+        // 获取数据库中所有数据模型id -数据集id列表的关系
         chatQueryContext.setModelIdToDataSetIds(dataSetService.getModelIdToDataSetIds());
-
+        // 指定dataSetIds
         Map<MatchText, List<HanlpMapResult>> regTextMap =
                 searchMatchStrategy.match(chatQueryContext, originals, dataSetIds);
         regTextMap.values().forEach(HanlpHelper::transLetterOriginal);
@@ -93,13 +95,13 @@ public class RetrieveServiceImpl implements RetrieveService {
         Map.Entry<MatchText, List<HanlpMapResult>> searchTextEntry = mostSimilarSearchResult.get();
         log.debug("searchTextEntry:{},queryNLReq:{}", searchTextEntry, queryNLReq);
 
-
+        //  List<S2Term> originals 输入文本的分词,统计数据集、维度、指标、维度值词条数量
         DataSetInfoStat dataSetInfoStat = NatureHelper.getDataSetStat(originals);
         List<Long> possibleDataSets = getPossibleDataSets(queryNLReq, originals, dataSetIds);
 
         // 5.1 Priority dimension metric
-        Set<SearchResult> searchResults = searchMetricAndDimension(new HashSet<>(possibleDataSets),
-                dataSetIdToName, searchTextEntry);
+        // 针对schema mapping后的MapResult列表,获取所有指标、维度词性的 && 数据集id在possibleDataSets内的
+        Set<SearchResult> searchResults = searchMetricAndDimension(new HashSet<>(possibleDataSets),dataSetIdToName, searchTextEntry);
         boolean existMetricAndDimension = CollectionUtils.isNotEmpty(searchResults);
 
         // 5.2 Process based on dimension values
@@ -110,8 +112,12 @@ public class RetrieveServiceImpl implements RetrieveService {
 
         for (Map.Entry<String, String> natureToNameEntry : natureToNameMap.entrySet()) {
             Set<SearchResult> results = searchDimensionValue(semanticSchemaDb,
-                    dataSetInfoStat.getMetricDataSetCount(), existMetricAndDimension, matchText,
-                    natureToNameMap, natureToNameEntry, queryNLReq.getQueryFilters());
+                                                            dataSetInfoStat.getMetricDataSetCount(),
+                                                            existMetricAndDimension,
+                                                            matchText,
+                                                            natureToNameMap,
+                                                            natureToNameEntry,
+                                                            queryNLReq.getQueryFilters());
             searchResults.addAll(results);
         }
 
@@ -138,21 +144,26 @@ public class RetrieveServiceImpl implements RetrieveService {
             long metricModelCount, boolean existMetricAndDimension, MatchText matchText,
             Map<String, String> natureToNameMap, Map.Entry<String, String> natureToNameEntry,
             QueryFilters queryFilters) {
+        //获取指标列表 metricsDb
         List<SchemaElement> metricsDb = semanticSchemaDb.getMetrics();
+        //数据集名称映射 dataSetIdToName
         Map<Long, String> dataSetIdToName = semanticSchemaDb.getDataSetIdToName();
 
         Set<SearchResult> searchResults = new LinkedHashSet<>();
+        //从目标natureToNameEntry参数中提取当前处理的词性 nature 和词名称 wordName
         String nature = natureToNameEntry.getKey();
         String wordName = natureToNameEntry.getValue();
-
+        //通过 NatureHelper 解析数据集ID和元素类型
         Long dataSetId = NatureHelper.getDataSetId(nature);
         SchemaElementType schemaElementType = NatureHelper.convertToElementType(nature);
 
-        // Create a base search result
+        // Create a base search result 创建基础搜索结果
         SearchResult baseSearchResult = createBaseSearchResult(dataSetId, dataSetIdToName,
                 matchText, wordName, schemaElementType);
 
         // If there are no metrics or dimensions, complete the metric information
+        //判断是否需要补充指标信息:
+        // true:输入查询文本的分词中没有指标 && schema Mapper匹配不到任何指标|维度
         if (shouldCompleteMetricInfo(metricModelCount, existMetricAndDimension)) {
             if (filterByQueryFilter(wordName, queryFilters)) {
                 return searchResults;
@@ -178,7 +189,8 @@ public class RetrieveServiceImpl implements RetrieveService {
             MatchText matchText, String wordName, SchemaElementType schemaElementType) {
         return SearchResult.builder().dataSetId(dataSetId)
                 .dataSetName(dataSetIdToName.get(dataSetId))
-                .recommend(matchText.getRegText() + wordName).schemaElementType(schemaElementType)
+                .recommend(matchText.getRegText() + wordName)
+                .schemaElementType(schemaElementType)
                 .subRecommend(wordName).build();
     }
 
@@ -258,10 +270,15 @@ public class RetrieveServiceImpl implements RetrieveService {
         List<HanlpMapResult> hanlpMapResults = searchTextEntry.getValue();
 
         for (HanlpMapResult hanlpMapResult : hanlpMapResults) {
+            //对每个结果的词性(natures)进行处理 & 过滤出指定数据集id列表中的指标/维度
             List<DataSetWithSemanticType> dimensionMetricDataSetIds = hanlpMapResult.getNatures()
                     .stream()
-                    .map(nature -> new DataSetWithSemanticType(NatureHelper.getDataSetId(nature),
+                    .map(nature -> new DataSetWithSemanticType(
+                            //提取数据集ID
+                            NatureHelper.getDataSetId(nature),
+                            //转换为元素类型
                             NatureHelper.convertToElementType(nature)))
+                    // 这里只保留指标 和维度 & 数据集在possibleDataSets 范围内的
                     .filter(entry -> matchCondition(entry, possibleDataSets))
                     .collect(Collectors.toList());
 
@@ -277,8 +294,11 @@ public class RetrieveServiceImpl implements RetrieveService {
                 String subRecommendText = hanlpMapResult.getName();
 
                 SearchResult searchResult =
-                        SearchResult.builder().dataSetId(dataSetId).dataSetName(modelName)
-                                .recommend(recommendText).subRecommend(subRecommendText)
+                        SearchResult.builder()
+                                .dataSetId(dataSetId)
+                                .dataSetName(modelName)//数据集名称
+                                .recommend(recommendText)
+                                .subRecommend(subRecommendText)
                                 .schemaElementType(schemaElementType).build();
 
                 searchResults.add(searchResult);

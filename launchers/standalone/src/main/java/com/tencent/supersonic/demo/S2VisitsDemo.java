@@ -42,7 +42,7 @@ public class S2VisitsDemo extends S2BaseDemo {
     public void doRun() {
         try {
             // create domain
-            DomainResp s2Domain = addDomain();
+            DomainResp s2Domain = addDomain();//DomainResp(parentId=0, fullPath=null, viewers=[admin, tom], viewOrgs=[], admins=[admin, jack], adminOrgs=[], isOpen=1, hasEditPermission=false, hasModel=false)
 
             // create models
             ModelResp userModel = addModel_1(s2Domain, demoDatabase);
@@ -103,8 +103,8 @@ public class S2VisitsDemo extends S2BaseDemo {
     private void addSampleChats(Integer agentId) {
         Long chatId = chatManageService.addChat(defaultUser, "样例对话1", agentId);
         submitText(chatId.intValue(), agentId, "访问过超音数的部门有哪些");
-        submitText(chatId.intValue(), agentId, "按部门统计近7天访问次数");
-        submitText(chatId.intValue(), agentId, "alice 停留时长");
+        // submitText(chatId.intValue(), agentId, "按部门统计近7天访问次数");
+        // submitText(chatId.intValue(), agentId, "alice 停留时长");
     }
 
     private Integer addAgent(long dataSetId) {
@@ -412,7 +412,7 @@ public class S2VisitsDemo extends S2BaseDemo {
 
     private void addPlugin() {
         ChatPlugin plugin1 = new ChatPlugin();
-        plugin1.setType(WebServiceQuery.QUERY_MODE);
+        plugin1.setType(WebServiceQuery.QUERY_MODE);// "WEB_SERVICE"
         plugin1.setDataSetList(Collections.singletonList(-1L));
         plugin1.setPattern("用于分析超音数的流量概况，包含UV、PV等核心指标的追踪。P.S. 仅作为示例展示，无实际内容");
         plugin1.setName("超音数流量分析小助手");

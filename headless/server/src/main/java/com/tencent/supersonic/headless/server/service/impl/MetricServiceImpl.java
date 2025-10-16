@@ -323,6 +323,11 @@ public class MetricServiceImpl extends ServiceImpl<MetricDOMapper, MetricDO>
         return metricRepository.getMetric(metricFilter);
     }
 
+    /**
+     * 这里会根据metaFilter.getFieldsDepend & metaFilter.getDataSetId() 进行内存过滤
+     * @param metaFilter
+     * @return
+     */
     @Override
     public List<MetricResp> getMetrics(MetaFilter metaFilter) {
         MetricFilter metricFilter = new MetricFilter();
@@ -648,6 +653,9 @@ public class MetricServiceImpl extends ServiceImpl<MetricDOMapper, MetricDO>
         Map<Long, ModelResp> modelRespMap =
                 modelResps.stream().collect(Collectors.toMap(ModelResp::getId, m -> m));
         for (MetricResp metricResp : metricResps) {
+            // 只针对指标类型为:MetricDefineType.MEASURE 的指标设置defaultAgg
+            // List<Measure> measureParams = metricResp.getMetricDefineByMeasureParams().getMeasures()
+            // 中的第一个 measure 通过bizName查询数据模型detail对象中的匹配获取agg
             fillDefaultAgg(metricResp, modelRespMap.get(metricResp.getModelId()));
         }
     }

@@ -32,6 +32,9 @@ public class ResponseHelper {
     }
 
     public static Pair<String, Map<String, Double>> selfConsistencyVote(List<String> outputList) {
+        //统计频次
+        //遍历所有输入的字符串列表 outputList
+        //使用 inputCounts Map统计每个唯一字符串出现的次数
         Map<String, Integer> inputCounts = new HashMap<>();
         for (String input : outputList) {
             inputCounts.put(input, inputCounts.getOrDefault(input, 0) + 1);
@@ -48,9 +51,11 @@ public class ResponseHelper {
                 inputMax = input;
                 maxCount = count;
             }
+            //计算每个唯一字符串的出现比例 votePercentage
             double percentage = (double) count / inputSize;
             votePercentage.put(input, percentage);
         }
+        //左值：得票最多的字符串（最高频次的SQL）、右值：Map类型，包含每个唯一字符串及其得票比例
         return Pair.of(inputMax, votePercentage);
     }
 

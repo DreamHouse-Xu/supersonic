@@ -49,8 +49,9 @@ public class MetricTopNQuery extends MetricSemanticQuery {
     @Override
     public void fillParseInfo(ChatQueryContext chatQueryContext, Long dataSetId) {
         super.fillParseInfo(chatQueryContext, dataSetId);
-
+        // 额外追加2分
         parseInfo.setScore(parseInfo.getScore() + 2.0);
+        // 设置排序字段
         SchemaElement metric = parseInfo.getMetrics().iterator().next();
         parseInfo.getOrders().add(new Order(metric.getBizName(), Constants.DESC_UPPER));
     }

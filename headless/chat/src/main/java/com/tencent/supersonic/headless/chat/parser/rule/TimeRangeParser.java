@@ -69,6 +69,24 @@ public class TimeRangeParser implements SemanticParser {
         }
     }
 
+    /**
+     * 当输入查询文本为"查询2023年11月15日到2023年11月20日的用户数据"时：
+     * TimeNLPUtil.parse(queryText) 会识别出两个时间点：
+     * 第一个时间：2023年11月15日
+     * 第二个时间：2023年11月20日
+     * 方法会提取：
+     * startDate: 2023-11-15
+     * endDate: 2023-11-20
+     * detectWord: "2023年11月15日~2023年11月20日"
+     * 最终生成的 DateConf 对象包含：
+     * dateMode: BETWEEN
+     * startDate: "2023-11-15"
+     * endDate: "2023-11-20"
+     * detectWord: "2023年11月15日~2023年11月20日"
+     * 这种方法能够处理复杂的中文时间表达式，提供更自然的交互体验。
+     * @param queryText
+     * @return
+     */
     private DateConf parseDateCN(String queryText) {
         try {
             List<TimeNLP> times = TimeNLPUtil.parse(queryText);

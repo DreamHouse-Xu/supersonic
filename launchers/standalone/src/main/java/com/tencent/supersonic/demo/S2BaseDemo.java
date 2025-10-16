@@ -102,8 +102,8 @@ public abstract class S2BaseDemo implements CommandLineRunner {
     protected String driverClassName;
 
     public void run(String... args) {
-        demoDatabase = addDatabaseIfNotExist();
-        demoChatModel = addChatModelIfNotExist();
+        demoDatabase = addDatabaseIfNotExist();//DatabaseResp(id=1, name=S2数据库DEMO, description=样例数据库实例仅用于体验, admins=[], viewers=[], type=MYSQL, url=jdbc:mysql://172.16.23.40:13307/s2?useUnicode=true&characterEncoding=UTF-8&useSSL=false&allowMultiQueries=true&allowPublicKeyRetrieval=true, username=root, password=CD/t70jaYTOeeWfgjqtDzA==, database=null, version=5.7, schema=null, hasPermission=false, hasUsePermission=false, hasEditPermission=false)
+        demoChatModel = addChatModelIfNotExist();//ChatModel(id=1, name=OpenAI模型DEMO, description=由langchain4j社区提供仅用于体验(单次请求最大token数1000), 正式使用请切换大模型, Config=ChatModelConfig(provider=OPEN_AI, baseUrl=https://api.openai.com/v1, apiKey=demo, modelName=gpt-4o-mini, apiVersion=null, temperature=0.0, timeOut=60, endpoint=null, secretKey=null, topP=null, maxRetries=null, logRequests=null, logResponses=null, enableSearch=null), createdAt=null, createdBy=null, updatedAt=null, updatedBy=null, admin=null, viewer=null)
         if (demoList != null && demoList.contains(getClass().getSimpleName())) {
             if (checkNeedToRun()) {
                 doRun();
@@ -212,8 +212,12 @@ public abstract class S2BaseDemo implements CommandLineRunner {
     }
 
     protected void submitText(int chatId, int agentId, String queryText) {
-        chatQueryService.parseAndExecute(ChatParseReq.builder().chatId(chatId).agentId(agentId)
-                .queryText(queryText).user(defaultUser).disableLLM(true).build());
+        chatQueryService.parseAndExecute(ChatParseReq.builder()
+                .chatId(chatId)
+                .agentId(agentId)
+                .queryText(queryText)
+                .user(defaultUser)
+                .disableLLM(true).build());
     }
 
     protected void loadDictWord() {

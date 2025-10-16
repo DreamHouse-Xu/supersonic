@@ -7,7 +7,7 @@ server:
 
 spring:
   profiles:
-    active: ${S2_DB_TYPE:h2}
+    active: ${S2_DB_TYPE:mysql}
   application:
     name: chat
   config:
@@ -26,6 +26,10 @@ logging:
   level:
     dev.langchain4j: DEBUG
     dev.ai4j.openai4j: DEBUG
+    com:
+      tencent:
+        supersonic:
+          headless: DEBUG
 
 springdoc:
   swagger-ui:

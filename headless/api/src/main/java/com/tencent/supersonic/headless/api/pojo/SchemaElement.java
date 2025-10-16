@@ -32,8 +32,11 @@ public class SchemaElement implements Serializable {
     private Long useCnt;
     private SchemaElementType type;
     private List<String> alias;
+    //维度:等同于维度中的DimValueMap
     private List<SchemaValueMap> schemaValueMaps;
+    //指标,则取自RelateDimension relate_dimensions字段
     private List<RelatedSchemaElement> relatedSchemaElements;
+    //指标类型为MESURE,来自指标对应数据模型详情的mesure的agg
     private String defaultAgg;
     private String dataFormatType;
     private double order;

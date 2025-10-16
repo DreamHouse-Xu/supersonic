@@ -39,7 +39,7 @@ public class DateConf implements Serializable {
     private boolean isInherited;
 
     private boolean groupByDate;
-
+    // 在语义阶段,设置分区时间的名称(注意不是bizName,是name)
     private String dateField;
 
     public List<String> getDateList() {

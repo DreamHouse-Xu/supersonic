@@ -12,9 +12,9 @@ import static com.tencent.supersonic.common.pojo.Constants.UNDERLINE;
 public class DictItemResp {
 
     private Long id;
-
+    // 只针对类型为:DIMENSION(维度) 设置维度对应的数据模型modelId
     private Long modelId;
-
+    // 只针对类型为:DIMENSION(维度) 设置维度对应的字段名称(业务名称)
     private String bizName;
 
     @NotNull
@@ -27,6 +27,11 @@ public class DictItemResp {
     @NotNull
     private StatusEnum status;
 
+    /**
+     * DIMENSION(维度):返回 _modelId_itemId
+     * 其它: _null_itemId ????
+     * @return
+     */
     public String getNature() {
         return UNDERLINE + modelId + UNDERLINE + itemId;
     }
@@ -34,4 +39,5 @@ public class DictItemResp {
     public String fetchDictFileName() {
         return String.format("dic_value_%d_%s_%s", modelId, type.name(), itemId);
     }
+
 }

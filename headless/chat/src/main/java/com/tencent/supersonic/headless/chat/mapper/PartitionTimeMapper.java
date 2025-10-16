@@ -15,21 +15,25 @@ public class PartitionTimeMapper extends BaseMapper {
 
     @Override
     public boolean accept(ChatQueryContext chatQueryContext) {
-        return !(chatQueryContext.getRequest().getText2SQLType().equals(Text2SQLType.ONLY_RULE)
-                || chatQueryContext.getMapInfo().isEmpty());
+        return !(
+                chatQueryContext.getRequest().getText2SQLType().equals(Text2SQLType.ONLY_RULE)
+                || chatQueryContext.getMapInfo().isEmpty()
+        );
     }
 
     @Override
     public void doMap(ChatQueryContext chatQueryContext) {
-        Map<Long, DataSetSchema> schemaMap =
-                chatQueryContext.getSemanticSchema().getDataSetSchemaMap();
+        Map<Long, DataSetSchema> schemaMap = chatQueryContext.getSemanticSchema().getDataSetSchemaMap();
         for (Map.Entry<Long, DataSetSchema> entry : schemaMap.entrySet()) {
+            // 获取所有分区时间类型的的维度schema
             List<SchemaElement> timeDims = entry.getValue().getDimensions().stream()
                     .filter(SchemaElement::isPartitionTime).toList();
             for (SchemaElement schemaElement : timeDims) {
                 chatQueryContext.getMapInfo().getMatchedElements(entry.getKey())
-                        .add(SchemaElementMatch.builder().word(schemaElement.getName())
-                                .element(schemaElement).detectWord(schemaElement.getName())
+                        .add(SchemaElementMatch.builder()
+                                .word(schemaElement.getName())
+                                .element(schemaElement)
+                                .detectWord(schemaElement.getName())
                                 .similarity(1.0).build());
             }
         }

@@ -36,6 +36,7 @@ public abstract class MetricSemanticQuery extends RuleSemanticQuery {
         if (parseInfo.getDateInfo() != null || !needFillDateConf(chatQueryContext)) {
             return;
         }
+        // parseInfo.getDateInfo() == null && 存在分区时间维度 则需要时间配置
         DataSetSchema dataSetSchema = chatQueryContext.getSemanticSchema().getDataSetSchemaMap()
                 .get(parseInfo.getDataSetId());
         TimeDefaultConfig timeDefaultConfig = dataSetSchema.getMetricTypeTimeDefaultConfig();

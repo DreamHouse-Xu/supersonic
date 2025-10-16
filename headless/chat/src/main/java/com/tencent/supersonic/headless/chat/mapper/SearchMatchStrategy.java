@@ -30,6 +30,14 @@ public class SearchMatchStrategy extends BaseMatchStrategy<HanlpMapResult> {
     @Autowired
     private MapperHelper mapperHelper;
 
+    /**
+     * RetrieveServiceImpl.retrieve 调用
+     * 对应问答关键字检索
+     * @param chatQueryContext
+     * @param originals
+     * @param detectDataSetIds chatQueryContext.getRequest().getDataSetIds()
+     * @return
+     */
     @Override
     public Map<MatchText, List<HanlpMapResult>> match(ChatQueryContext chatQueryContext,
             List<S2Term> originals, Set<Long> detectDataSetIds) {
@@ -43,6 +51,7 @@ public class SearchMatchStrategy extends BaseMatchStrategy<HanlpMapResult> {
             if (index < text.length()) {
                 detectIndexList.add(index);
             }
+            //如果下标index 找到 一个词元,则跳过该词元长度
             Integer regLength = regOffsetToLength.get(index);
             if (Objects.nonNull(regLength)) {
                 index = index + regLength;
@@ -52,8 +61,8 @@ public class SearchMatchStrategy extends BaseMatchStrategy<HanlpMapResult> {
         }
         Map<MatchText, List<HanlpMapResult>> regTextMap = new ConcurrentHashMap<>();
         detectIndexList.stream().parallel().forEach(detectIndex -> {
-            String regText = text.substring(0, detectIndex);
-            String detectSegment = text.substring(detectIndex);
+            String regText = text.substring(0, detectIndex);//已处理的前缀部分
+            String detectSegment = text.substring(detectIndex);//待搜索的后缀部分
 
             if (StringUtils.isNotEmpty(detectSegment)) {
                 List<HanlpMapResult> hanlpMapResults =

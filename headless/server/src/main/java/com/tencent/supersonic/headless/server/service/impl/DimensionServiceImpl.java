@@ -242,6 +242,11 @@ public class DimensionServiceImpl extends ServiceImpl<DimensionDOMapper, Dimensi
         return convertList(dimensions);
     }
 
+    /**
+     * 这里会根据metaFilter.getFieldsDepend() & metaFilter.getDataSetId() 进行内存过滤
+     * @param metaFilter
+     * @return
+     */
     @Override
     public List<DimensionResp> getDimensions(MetaFilter metaFilter) {
         DimensionFilter dimensionFilter = new DimensionFilter();

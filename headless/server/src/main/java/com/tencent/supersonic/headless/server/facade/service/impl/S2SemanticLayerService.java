@@ -120,8 +120,9 @@ public class S2SemanticLayerService implements SemanticLayerService {
             }
             StatUtils.get().setUseResultCache(false);
 
-            // 3 translate query
+
             QueryStatement queryStatement = buildQueryStatement(queryReq, user);
+            // 3 translate query--- 这里就是通过语义sql 转换成 物理sql
             semanticTranslator.translate(queryStatement);
 
             // Check whether the dimensions of the metric drill-down are correct temporarily,
@@ -133,6 +134,7 @@ public class S2SemanticLayerService implements SemanticLayerService {
             for (QueryExecutor queryExecutor : queryExecutors) {
                 if (queryExecutor.accept(queryStatement)) {
                     queryResp = queryExecutor.execute(queryStatement);
+                    //针对queryResp的List<QueryColumn> columns 每一个列补充name语义名称、showType语义类型,数据模型id
                     queryUtils.populateQueryColumns(queryResp, queryStatement.getSemanticSchema());
                 }
             }
@@ -279,15 +281,21 @@ public class S2SemanticLayerService implements SemanticLayerService {
     private QueryStatement buildQueryStatement(SemanticQueryReq semanticQueryReq, User user) {
         QueryStatement queryStatement = null;
         if (semanticQueryReq instanceof QuerySqlReq) {
+            //setIsS2SQL true
             queryStatement = buildSqlQueryStatement((QuerySqlReq) semanticQueryReq, user);
         }
         if (semanticQueryReq instanceof QueryStructReq) {
+            //setIsS2SQL false
             queryStatement = buildStructQueryStatement(semanticQueryReq);
         }
         if (semanticQueryReq instanceof QueryMultiStructReq) {
+            //setIsS2SQL false
             queryStatement = buildMultiStructQueryStatement((QueryMultiStructReq) semanticQueryReq);
         }
-        if (Objects.nonNull(queryStatement) && Objects.nonNull(semanticQueryReq.getSqlInfo())
+
+        // 如果请求对象中的sqlInfo.querySql不为空,则认为已经转换成物理sql
+        if (Objects.nonNull(queryStatement)
+                && Objects.nonNull(semanticQueryReq.getSqlInfo())
                 && StringUtils.isNotBlank(semanticQueryReq.getSqlInfo().getQuerySQL())) {
             queryStatement.setSql(semanticQueryReq.getSqlInfo().getQuerySQL());
             queryStatement.setIsTranslated(true);
@@ -295,16 +303,23 @@ public class S2SemanticLayerService implements SemanticLayerService {
         return queryStatement;
     }
 
+    /**
+     * 构建QueryStatement
+     * 1、根据请求对象中的数据集id、数据模型id列表 获取语义SemanticSchemaResp
+     * 2、通过语义SemanticSchemaResp 构建本体(代表数据领域中的--星形或者雪花模型)
+     * @param queryReq
+     * @return
+     */
     private QueryStatement buildQueryStatement(SemanticQueryReq queryReq) {
         SchemaFilterReq schemaFilterReq = new SchemaFilterReq();
         schemaFilterReq.setDataSetId(queryReq.getDataSetId());
         schemaFilterReq.setModelIds(queryReq.getModelIds());
+        // 通过数据集id、数据模型id列表 查询语义schema
         SemanticSchemaResp semanticSchemaResp = schemaService.fetchSemanticSchema(schemaFilterReq);
 
         QueryStatement queryStatement = new QueryStatement();
         queryStatement.setEnableOptimize(queryUtils.enableOptimize());
-        queryStatement.setLimit(Integer.parseInt(
-                translatorConfig.getParameterValue(TranslatorConfig.TRANSLATOR_RESULT_LIMIT)));
+        queryStatement.setLimit(Integer.parseInt(translatorConfig.getParameterValue(TranslatorConfig.TRANSLATOR_RESULT_LIMIT)));
         queryStatement.setDataSetId(queryReq.getDataSetId());
         queryStatement.setDataSetName(queryReq.getDataSetName());
         queryStatement.setSemanticSchema(semanticSchemaResp);
@@ -321,6 +336,7 @@ public class S2SemanticLayerService implements SemanticLayerService {
         queryStatement.setSqlQuery(sqlQuery);
 
         // If dataSetId or DataSetName is empty, parse dataSetId from the SQL
+        // 如果数据集id && 数据模型id集合都为空，则从SQL中解析数据集id
         if (querySqlReq.needGetDataSetId()) {
             Long dataSetId = dataSetService.getDataSetIdFromSql(querySqlReq.getSql(), user);
             querySqlReq.setDataSetId(dataSetId);
@@ -329,6 +345,7 @@ public class S2SemanticLayerService implements SemanticLayerService {
             DataSetResp dataSetResp = dataSetService.getDataSet(querySqlReq.getDataSetId());
             queryStatement.setDataSetId(dataSetResp.getId());
             queryStatement.setDataSetName(dataSetResp.getName());
+            // t_
             sqlQuery.setTable(Constants.TABLE_PREFIX + dataSetResp.getId());
         }
         return queryStatement;

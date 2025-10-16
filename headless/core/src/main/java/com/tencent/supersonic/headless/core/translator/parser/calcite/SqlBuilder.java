@@ -156,18 +156,17 @@ public class SqlBuilder {
         Map<String, SqlNode> outerSelect = new HashMap<>();
         Map<String, String> beforeModels = new HashMap<>();
         EngineType engineType = EngineType.fromString(schema.getOntology().getDatabase().getType());
-
+        //逐个处理每个数据模型
         for (ModelResp dataModel : dataModels) {
-            final Set<DimSchemaResp> queryDimensions =
-                    ontologyQuery.getDimensionsByModel(dataModel.getName());
-            final Set<MetricSchemaResp> queryMetrics =
-                    ontologyQuery.getMetricsByModel(dataModel.getName());
+            // 获取当前数据模型的维度、指标
+            final Set<DimSchemaResp> queryDimensions = ontologyQuery.getDimensionsByModel(dataModel.getName());
+            final Set<MetricSchemaResp> queryMetrics = ontologyQuery.getMetricsByModel(dataModel.getName());
 
             List<String> primary = new ArrayList<>();
             for (Identify identify : dataModel.getIdentifiers()) {
                 primary.add(identify.getName());
             }
-
+            //构建单个模型的查询视图（renderOne）
             TableView tableView =
                     renderOne(queryMetrics, queryDimensions, dataModel, scope, schema);
             log.info("tableView {}", StringUtils.normalizeSpace(tableView.getTable().toString()));
@@ -181,6 +180,7 @@ public class SqlBuilder {
             if (left == null) {
                 left = SemanticNode.buildAs(tableView.getAlias(), getTable(tableView));
             } else {
+                //通过 buildJoin 方法构建表之间的连接关系
                 left = buildJoin(left, leftTable, tableView, beforeModels, dataModel, schema,
                         scope);
             }

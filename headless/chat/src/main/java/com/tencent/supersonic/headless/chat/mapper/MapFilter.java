@@ -14,8 +14,11 @@ import java.util.stream.Collectors;
 public class MapFilter {
 
     public static void filter(ChatQueryContext chatQueryContext) {
+        // 对chatQueryContext.getMapInfo()进行过滤,去掉不在chatQueryContext.getRequest().getDataSetIds() 数据集中的
         filterByDataSetId(chatQueryContext);
+        // 对chatQueryContext.getMapInfo()进行过滤,去掉匹配的文本长度<=1的
         filterByDetectWordLenLessThanOne(chatQueryContext);
+        // 对chatQueryContext.getMapInfo()进行过滤,去掉匹配的文本长度<=2 && 匹配相似度<1的(匹配到两个单词的,必须相似度100%)
         twoCharactersMustEqual(chatQueryContext);
         switch (chatQueryContext.getRequest().getQueryDataType()) {
             case TAG:

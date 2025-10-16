@@ -81,22 +81,30 @@ public class NL2SQLParser implements ChatQueryParser {
 
         // first go with rule-based parsers unless the user has already selected one parse.
         if (Objects.isNull(parseContext.getRequest().getSelectedParse())) {
+            // 构建查询自然语言请求对象 extents继承 语义查询SemanticQueryReq
             QueryNLReq queryNLReq = QueryReqConverter.buildQueryNLReq(parseContext);
-            queryNLReq.setText2SQLType(Text2SQLType.ONLY_RULE);
-            if (parseContext.enableLLM()) {
+            queryNLReq.setText2SQLType(Text2SQLType.ONLY_RULE);// ONLY_RULE, LLM_OR_RULE, NONE
+            if (parseContext.enableLLM()) {// 因为LLM可用，则这里设置成NONE,让doParse 再语义解析后,不继续修正、生成物理sql
                 queryNLReq.setText2SQLType(Text2SQLType.NONE);
             }
 
             // for every requested dataSet, recursively invoke rule-based parser with different
             // mapModes
+            // 先用requestedDatasets 临时存储, 因为后续for循环queryNLReq.setDataSetIds(Collections.singleton(datasetId));
             Set<Long> requestedDatasets = queryNLReq.getDataSetIds();
+            // 构建集合存储每个dataSetId top 1 的 语义解析SemanticParseInfo结果对象
             List<SemanticParseInfo> candidateParses = Lists.newArrayList();
             StringBuilder errMsg = new StringBuilder();
             for (Long datasetId : requestedDatasets) {
+                // !!!!这里重新设置单个dataSetId的数据集列表,why?
                 queryNLReq.setDataSetIds(Collections.singleton(datasetId));
+                // 针对当前queryId构建ChatParseResp容器对象-- 装载解析结果
+                //例如:ParseResp.ParseState state、时间花销、错误信息、解析结果
+                // 最重要的是语义解析结果parseResp.getSelectedParses():List<SemanticParseInfo> selectedParses 列表中
+                // 对当前单个dataSetId进行语义解析后,最终获取其中一个最符合用户意图的SemanticParseInfo
                 ChatParseResp parseResp = new ChatParseResp(parseContext.getRequest().getQueryId());
-                for (MapModeEnum mode : Lists.newArrayList(MapModeEnum.STRICT,
-                        MapModeEnum.MODERATE)) {
+                //针对单个数据集id 进行 多轮映射模式尝
+                for (MapModeEnum mode : Lists.newArrayList(MapModeEnum.STRICT,MapModeEnum.MODERATE)) {
                     queryNLReq.setMapModeEnum(mode);
                     doParse(queryNLReq, parseResp);
                 }
@@ -115,8 +123,9 @@ public class NL2SQLParser implements ChatQueryParser {
                 candidateParses.add(parseResp.getSelectedParses().get(0));
             }
             ParserConfig parserConfig = ContextUtils.getBean(ParserConfig.class);
-            int parserShowCount =
-                    Integer.parseInt(parserConfig.getParameterValue(PARSER_SHOW_COUNT));
+            //解析结果展示个数 默认是:3
+            int parserShowCount = Integer.parseInt(parserConfig.getParameterValue(PARSER_SHOW_COUNT));
+            // 针对多个datasetId 的情况,再一次重排序
             SemanticParseInfo.sort(candidateParses);
             parseContext.getResponse().setSelectedParses(
                     candidateParses.subList(0, Math.min(parserShowCount, candidateParses.size())));
@@ -125,7 +134,8 @@ public class NL2SQLParser implements ChatQueryParser {
                 parseContext.getResponse().setErrorMsg(errMsg.toString());
             }
         }
-
+        // 控制LLM解析的执行时机:只有在启用LLM & 无需用户反馈时才执行LLM解析(避免在需要用户确认或选择时过早调用大模型) ;
+        // 优化用户体验:当系统已有候选解析结果且用户未选择时，通过LLM进一步优化、当用户已选择特定解析时，使用LLM生成更精确的SQL
         // next go with llm-based parsers unless LLM is disabled or use feedback is needed.
         if (parseContext.needLLMParse() && !parseContext.needFeedback()) {
             // either the user or the system selects one parse from the candidate parses.
@@ -138,8 +148,8 @@ public class NL2SQLParser implements ChatQueryParser {
             queryNLReq.setText2SQLType(Text2SQLType.LLM_OR_RULE);
             SemanticParseInfo userSelectParse = parseContext.getRequest().getSelectedParse();
             queryNLReq.setSelectedParseInfo(Objects.nonNull(userSelectParse) ? userSelectParse
-                    : parseContext.getResponse().getSelectedParses().get(0));
-            parseContext.setResponse(new ChatParseResp(parseContext.getResponse().getQueryId()));
+                    : parseContext.getResponse().getSelectedParses().get(0));// 这里保存了上面的解析结果
+            parseContext.setResponse(new ChatParseResp(parseContext.getResponse().getQueryId()));//在进行LLM解析之前，需要清空之前的解析结果,确保LLM解析过程不会受到之前失败或不相关解析结果的影响
 
             rewriteMultiTurn(parseContext, queryNLReq);
             addDynamicExemplars(parseContext, queryNLReq);
@@ -154,10 +164,16 @@ public class NL2SQLParser implements ChatQueryParser {
         }
     }
 
+    /**
+     * 上面调用
+     * 针对每个数据集id调用
+     * @param req
+     * @param resp
+     */
     private void doParse(QueryNLReq req, ChatParseResp resp) {
         ChatLayerService chatLayerService = ContextUtils.getBean(ChatLayerService.class);
         ParseResp parseResp = chatLayerService.parse(req);
-        if (parseResp.getState().equals(ParseResp.ParseState.COMPLETED)) {
+        if (parseResp.getState().equals(ParseResp.ParseState.COMPLETED)) {// COMPLETED, PENDING, FAILED
             resp.getSelectedParses().addAll(parseResp.getSelectedParses());
         }
         resp.setState(parseResp.getState());
@@ -252,7 +268,7 @@ public class NL2SQLParser implements ChatQueryParser {
         String memoryCollectionName =
                 embeddingConfig.getMemoryCollectionName(parseContext.getAgent().getId());
         ParserConfig parserConfig = ContextUtils.getBean(ParserConfig.class);
-        int exemplarRecallNumber =
+        int exemplarRecallNumber = //s2.parser.exemplar-recall.number exemplar召回个数
                 Integer.parseInt(parserConfig.getParameterValue(PARSER_EXEMPLAR_RECALL_NUMBER));
         List<Text2SQLExemplar> exemplars = exemplarManager.recallExemplars(memoryCollectionName,
                 queryNLReq.getQueryText(), exemplarRecallNumber);

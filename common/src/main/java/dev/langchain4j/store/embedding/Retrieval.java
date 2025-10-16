@@ -9,7 +9,9 @@ import java.util.Map;
 
 @Data
 public class Retrieval {
-
+    // 就是queryId TextSegmentConvert.getQueryId(embedded)
+    // 见:EmbeddingServiceImpl.convertToRetrieval
+    // 指标|维度|数据集..id + 类型
     protected String id;
 
     protected double similarity;

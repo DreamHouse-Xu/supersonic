@@ -15,9 +15,9 @@ public class PluginRecallResult {
 
     private ChatPlugin plugin;
 
-    private Set<Long> dataSetIds;
+    private Set<Long> dataSetIds;//插件命中的数据集id列表
 
     private double score;
 
-    private double distance;
+    private double distance;//插件plugin的问题样例与查询文本的相似度
 }

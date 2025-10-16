@@ -156,12 +156,16 @@ public class ModelServiceImpl implements ModelService {
         return ModelConverter.convert(modelDO);
     }
 
+    /**
+     * 会通过metaFilter.getDataSetId() 内存过滤
+     * @param metaFilter
+     * @return
+     */
     @Override
     public List<ModelResp> getModelList(MetaFilter metaFilter) {
         ModelFilter modelFilter = new ModelFilter();
         BeanUtils.copyProperties(metaFilter, modelFilter);
-        List<ModelResp> modelResps =
-                ModelConverter.convertList(modelRepository.getModelList(modelFilter));
+        List<ModelResp> modelResps = ModelConverter.convertList(modelRepository.getModelList(modelFilter));
         if (modelFilter.getDataSetId() != null) {
             DataSetResp dataSetResp = dataSetService.getDataSet(modelFilter.getDataSetId());
             return modelResps.stream()

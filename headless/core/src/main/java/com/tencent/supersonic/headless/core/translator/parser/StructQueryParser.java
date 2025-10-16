@@ -23,11 +23,16 @@ public class StructQueryParser implements QueryParser {
         return Objects.nonNull(queryStatement.getStructQuery()) && !queryStatement.getIsS2SQL();
     }
 
+    /**
+     * 结构化查询,解析出来语义sql & setIsS2SQL(true)
+     * @param queryStatement
+     * @throws Exception
+     */
     @Override
     public void parse(QueryStatement queryStatement) throws Exception {
         SqlGenerateUtils sqlGenerateUtils = ContextUtils.getBean(SqlGenerateUtils.class);
         StructQuery structQuery = queryStatement.getStructQuery();
-
+        // 初始化数据集 table名称,默认为 t_ds_temp
         String dsTable = queryStatement.getDataSetName();
         if (Objects.isNull(dsTable)) {
             dsTable = "t_ds_temp";
@@ -37,8 +42,10 @@ public class StructQueryParser implements QueryParser {
         String sql = String.format("select %s from %s %s %s %s %s",
                 sqlGenerateUtils.getSelect(structQuery), dsTable,
                 sqlGenerateUtils.generateWhere(structQuery, null),
-                sqlGenerateUtils.getGroupBy(structQuery), sqlGenerateUtils.getOrderBy(structQuery),
+                sqlGenerateUtils.getGroupBy(structQuery),
+                sqlGenerateUtils.getOrderBy(structQuery),
                 sqlGenerateUtils.getLimit(structQuery));
+        // 如果不支持 with,表名增加别名t0,where条件去掉????
         if (!sqlGenerateUtils.isSupportWith(queryStatement.getOntology().getDatabaseType(),
                 queryStatement.getOntology().getDatabaseVersion())) {
             sqlQuery.setSupportWith(false);

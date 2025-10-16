@@ -29,9 +29,12 @@ public class DimensionWordBuilder extends BaseWordWithAliasBuilder {
         DictWord dictWord = new DictWord();
         dictWord.setWord(word);
         Long modelId = schemaElement.getModel();
+        //nature = _{modelId}_{dimId}_dimension
         String nature = DictWordType.NATURE_SPILT + modelId + DictWordType.NATURE_SPILT
                 + schemaElement.getId() + DictWordType.DIMENSION.getType();
         if (isSuffix) {
+            // 用于后缀匹配
+            //nature = _{modelId}_{dimId}_suffix_dimension
             nature = DictWordType.NATURE_SPILT + modelId + DictWordType.NATURE_SPILT
                     + schemaElement.getId() + DictWordType.SUFFIX.getType()
                     + DictWordType.DIMENSION.getType();

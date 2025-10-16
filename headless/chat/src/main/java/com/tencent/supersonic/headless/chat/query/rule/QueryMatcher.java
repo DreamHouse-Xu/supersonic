@@ -48,6 +48,7 @@ public class QueryMatcher {
      */
     public List<SchemaElementMatch> match(List<SchemaElementMatch> candidateElementMatches) {
         List<SchemaElementMatch> elementMatches = new ArrayList<>();
+        //schemaType出现的次数
         HashMap<SchemaElementType, Integer> schemaElementTypeCount = new HashMap<>();
         for (SchemaElementMatch schemaElementMatch : candidateElementMatches) {
             SchemaElementType schemaElementType = schemaElementMatch.getElement().getType();
@@ -72,8 +73,8 @@ public class QueryMatcher {
         for (SchemaElementMatch elementMatch : candidateElementMatches) {
             QueryMatchOption elementOption =
                     elementOptionMap.get(elementMatch.getElement().getType());
-            if (Objects.nonNull(elementOption) && !elementOption.getSchemaElementOption()
-                    .equals(QueryMatchOption.OptionType.UNUSED)) {
+            if (Objects.nonNull(elementOption)
+                    && !elementOption.getSchemaElementOption().equals(QueryMatchOption.OptionType.UNUSED)) {
                 elementMatches.add(elementMatch);
             }
         }
@@ -88,7 +89,7 @@ public class QueryMatcher {
         }
         return 0;
     }
-
+    //验证阶段: match 方法首先检查是否满足所有 REQUIRED 和数量限制条件
     private boolean isMatch(QueryMatchOption queryMatchOption, int count) {
         // check if required but empty
         if (queryMatchOption.getSchemaElementOption().equals(QueryMatchOption.OptionType.REQUIRED)

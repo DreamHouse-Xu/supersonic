@@ -18,9 +18,13 @@ import java.util.stream.Collectors;
 public class Ontology {
 
     private DatabaseResp database;
+    // 数据模型的bizName 与 数据模型(内部的数据模型详情中的identifiers、dimensions、measures列表元素中的name被设置成bizName对应的值) 映射关系
     private Map<String, ModelResp> modelMap = new HashMap<>();
+    // 数据模型bizName 与 指标列表 映射关系
     private Map<String, List<MetricSchemaResp>> metricMap = new HashMap<>();
+    // 数据模型bizName 与 维度列表 映射关系
     private Map<String, List<DimSchemaResp>> dimensionMap = new HashMap<>();
+    // 数据模型之间的关联关系
     private List<JoinRelation> joinRelations;
 
     public List<MetricSchemaResp> getMetrics() {

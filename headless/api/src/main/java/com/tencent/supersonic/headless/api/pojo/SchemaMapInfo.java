@@ -12,9 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 所有达到匹配阈值要求的schema项及其相似度得分一并保存到info对象
+ */
 @Getter
 public class SchemaMapInfo implements Serializable {
-
+    // 数据集id 与 匹配schema项集合 映射关系
     private final Map<Long, List<SchemaElementMatch>> dataSetElementMatches = new HashMap<>();
 
     public boolean isEmpty() {

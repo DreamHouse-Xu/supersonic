@@ -10,7 +10,10 @@ import java.util.Map;
 @Data
 @ToString
 public class EmbeddingResult extends MapResult {
-
+    // 就是queryId TextSegmentConvert.getQueryId(embedded)
+    // 见:EmbeddingServiceImpl.convertToRetrieval
+    // 指标|维度|数据集..id + 类型
+    // 来自:Retrieval.id
     private String id;
     private Map<String, String> metadata;
     private boolean llmMatched;

@@ -41,18 +41,29 @@ public class SqlQueryParser implements QueryParser {
         return Objects.nonNull(queryStatement.getSqlQuery()) && queryStatement.getIsS2SQL();
     }
 
+    /**
+     * 构建ontologyQuery
+     * 初步解析SqlQuery.sql
+     * --例如:
+     * ----1: 指标、维度 name转换成bizName
+     * ----2: sql 别名转换成`别名`、order by 如果有聚合函数&聚合函数在select字段中,则使用select字段序号等sql优化
+     * @param queryStatement
+     * @throws Exception
+     */
     @Override
     public void parse(QueryStatement queryStatement) throws Exception {
         // build ontologyQuery
         SqlQuery sqlQuery = queryStatement.getSqlQuery();
+        // 通过sql语句获取所有字段列表
         List<String> queryFields = SqlSelectHelper.getAllSelectFields(sqlQuery.getSql());
+        // 通过sql获取所有别名列表
         Set<String> queryAliases = SqlSelectHelper.getAliasFields(sqlQuery.getSql());
         queryFields.removeAll(queryAliases);
         Ontology ontology = queryStatement.getOntology();
+        // 通过主体(星行模型或者雪花模型) 构建 主体查询对象--->用于构建内部sql语句
         OntologyQuery ontologyQuery = buildOntologyQuery(ontology, queryFields);
         // check if there are fields not matched with any metric or dimension
-        if (queryFields.size() > ontologyQuery.getMetrics().size()
-                + ontologyQuery.getDimensions().size()) {
+        if (queryFields.size() > ontologyQuery.getMetrics().size() + ontologyQuery.getDimensions().size()) {
             List<String> semanticFields = Lists.newArrayList();
             ontologyQuery.getMetrics().forEach(m -> semanticFields.add(m.getName()));
             ontologyQuery.getDimensions().forEach(d -> semanticFields.add(d.getName()));
@@ -67,10 +78,11 @@ public class SqlQueryParser implements QueryParser {
 
         AggOption sqlQueryAggOption = getAggOption(sqlQuery.getSql(), ontologyQuery.getMetrics());
         ontologyQuery.setAggOption(sqlQueryAggOption);
-
+        //转换 成物理字段名 这里会替换表明 t_{datasetId}
         convertNameToBizName(queryStatement);
         // Solve the problem of SQL execution error when alias is Chinese
         aliasesWithBackticks(queryStatement);
+        // 针对order by 中的聚合 转换成select 选择字段的序号
         rewriteOrderBy(queryStatement);
 
         // fill sqlQuery
@@ -101,9 +113,11 @@ public class SqlQueryParser implements QueryParser {
         if (SqlSelectFunctionHelper.hasAggregateFunction(sql)) {
             return AggOption.AGGREGATION;
         }
-
-        if (!SqlSelectFunctionHelper.hasAggregateFunction(sql) && !SqlSelectHelper.hasGroupBy(sql)
-                && !SqlSelectHelper.hasWith(sql) && !SqlSelectHelper.hasSubSelect(sql)) {
+        //如果既没有聚合函数，也没有GROUP BY、WITH子句或子查询，则为简单查询，返回 NATIVE 模式
+        if (!SqlSelectFunctionHelper.hasAggregateFunction(sql)
+                && !SqlSelectHelper.hasGroupBy(sql)
+                && !SqlSelectHelper.hasWith(sql)
+                && !SqlSelectHelper.hasSubSelect(sql)) {
             log.debug("getAggOption simple sql set to DEFAULT");
             return AggOption.NATIVE;
         }
@@ -180,19 +194,24 @@ public class SqlQueryParser implements QueryParser {
         queryStatement.getSqlQuery().setSql(newSql);
     }
 
+    /**
+     * 通过需要查询的字段构建OntologyQuery
+     * @param ontology
+     * @param queryFields  以去掉别名的select 字段名(包含group by、having、where、select 、agg等)
+     * @return
+     */
     private OntologyQuery buildOntologyQuery(Ontology ontology, List<String> queryFields) {
         OntologyQuery ontologyQuery = new OntologyQuery();
         Set<String> fields = Sets.newHashSet(queryFields);
 
         // find belonging model for every querying metrics
+        // entry == 数据模型bizName -- 指标列表
         ontology.getMetricMap().entrySet().forEach(entry -> {
             String modelName = entry.getKey();
             entry.getValue().forEach(m -> {
                 if (fields.contains(m.getName()) || fields.contains(m.getBizName())) {
-                    ontologyQuery.getModelMap().put(modelName,
-                            ontology.getModelMap().get(modelName));
-                    ontologyQuery.getMetricMap().computeIfAbsent(modelName, k -> Sets.newHashSet())
-                            .add(m);
+                    ontologyQuery.getModelMap().put(modelName,ontology.getModelMap().get(modelName));
+                    ontologyQuery.getMetricMap().computeIfAbsent(modelName, k -> Sets.newHashSet()).add(m);
                     fields.remove(m.getName());
                     fields.remove(m.getBizName());
                 }
@@ -200,6 +219,7 @@ public class SqlQueryParser implements QueryParser {
         });
 
         // first try to find all querying dimensions in the models with querying metrics.
+        // step1:找出所有 与 上一步找到的查询指标 在`相同数据模型`上的 维度
         ontology.getDimensionMap().entrySet().stream()
                 .filter(entry -> ontologyQuery.getMetricMap().containsKey(entry.getKey()))
                 .forEach(entry -> {
@@ -218,6 +238,7 @@ public class SqlQueryParser implements QueryParser {
 
         // second, try to find a model that has all the remaining fields, such that no further join
         // is needed.
+        // step2: 剩余查询字段,判断是否都属于在一个数据模型上的维度定义:entry.getValue().size() == fields.size()
         if (!fields.isEmpty()) {
             Map<String, Set<DimSchemaResp>> model2dims = new HashMap<>();
             ontology.getDimensionMap().entrySet().forEach(entry -> {
@@ -230,6 +251,7 @@ public class SqlQueryParser implements QueryParser {
             });
             Optional<Map.Entry<String, Set<DimSchemaResp>>> modelEntry = model2dims.entrySet()
                     .stream().filter(entry -> entry.getValue().size() == fields.size()).findFirst();
+            //剩余查询字段,都属于在一个数据模型上的维度定义
             if (modelEntry.isPresent()) {
                 ontologyQuery.getDimensionMap().put(modelEntry.get().getKey(),
                         modelEntry.get().getValue());

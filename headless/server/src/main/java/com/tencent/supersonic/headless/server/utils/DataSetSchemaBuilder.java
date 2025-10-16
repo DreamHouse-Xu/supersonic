@@ -19,28 +19,33 @@ public class DataSetSchemaBuilder {
     public static DataSetSchema build(DataSetSchemaResp resp) {
         DataSetSchema dataSetSchema = new DataSetSchema();
         dataSetSchema.setQueryConfig(resp.getQueryConfig());
-        SchemaElement dataSet = SchemaElement.builder().dataSetId(resp.getId())
-                .dataSetName(resp.getName()).id(resp.getId()).name(resp.getName())
-                .bizName(resp.getBizName()).type(SchemaElementType.DATASET).build();
+        SchemaElement dataSet = SchemaElement.builder()
+                .dataSetId(resp.getId())
+                .dataSetName(resp.getName())
+                .id(resp.getId())
+                .name(resp.getName())
+                .bizName(resp.getBizName())
+                .type(SchemaElementType.DATASET).build();
         dataSetSchema.setDataSet(dataSet);
         dataSetSchema.setDatabaseType(resp.getDatabaseType());
         dataSetSchema.setDatabaseVersion(resp.getDatabaseVersion());
-
+        //SchemaElementType.METRIC  构建指标schema 列表
         Set<SchemaElement> metrics = getMetrics(resp);
         dataSetSchema.getMetrics().addAll(metrics);
-
+        // 构建指标isTag=1 的指标标签 schema 列表 SchemaElementType.TAG
         Set<SchemaElement> metricTags = getMetricTags(resp);
         dataSetSchema.getTags().addAll(metricTags);
-
+        //SchemaElementType.DIMENSION
         Set<SchemaElement> dimensions = getDimensions(resp);
         dataSetSchema.getDimensions().addAll(dimensions);
-
+        //SchemaElementType.TAG
         Set<SchemaElement> dimensionTags = getDimensionTags(resp);
         dataSetSchema.getTags().addAll(dimensionTags);
 
+        // 针对维度中的List<DimValueMap> 获取bizName+alias 作为别名,设置为type=SchemaElementType.VALUE的维度值schema
         Set<SchemaElement> dimensionValues = getDimensionValues(resp);
         dataSetSchema.getDimensionValues().addAll(dimensionValues);
-
+        //SchemaElementType.TERM
         Set<SchemaElement> terms = getTerms(resp);
         dataSetSchema.getTerms().addAll(terms);
 
@@ -52,11 +57,18 @@ public class DataSetSchemaBuilder {
         for (MetricSchemaResp metric : resp.getMetrics()) {
             List<String> alias = SchemaItem.getAliasList(metric.getAlias());
             if (metric.getIsTag() == 1) {
-                SchemaElement tagToAdd = SchemaElement.builder().dataSetId(resp.getId())
-                        .dataSetName(resp.getName()).model(metric.getModelId()).id(metric.getId())
-                        .name(metric.getName()).bizName(metric.getBizName())
-                        .type(SchemaElementType.TAG).useCnt(metric.getUseCnt()).alias(alias)
-                        .defaultAgg(metric.getDefaultAgg()).isTag(metric.getIsTag())
+                SchemaElement tagToAdd = SchemaElement.builder()
+                        .dataSetId(resp.getId())
+                        .dataSetName(resp.getName())
+                        .model(metric.getModelId())
+                        .id(metric.getId())
+                        .name(metric.getName())
+                        .bizName(metric.getBizName())
+                        .type(SchemaElementType.TAG)
+                        .useCnt(metric.getUseCnt())
+                        .alias(alias)
+                        .defaultAgg(metric.getDefaultAgg())
+                        .isTag(metric.getIsTag())
                         .description(metric.getDescription()).build();
                 tags.add(tagToAdd);
             }
@@ -78,11 +90,19 @@ public class DataSetSchemaBuilder {
                 }
             }
             if (dim.getIsTag() == 1) {
-                SchemaElement tagToAdd = SchemaElement.builder().dataSetId(resp.getId())
-                        .dataSetName(resp.getName()).model(dim.getModelId()).id(dim.getId())
-                        .name(dim.getName()).bizName(dim.getBizName()).type(SchemaElementType.TAG)
-                        .useCnt(dim.getUseCnt()).alias(alias).schemaValueMaps(schemaValueMaps)
-                        .isTag(dim.getIsTag()).description(dim.getDescription()).build();
+                SchemaElement tagToAdd = SchemaElement.builder()
+                        .dataSetId(resp.getId())
+                        .dataSetName(resp.getName())
+                        .model(dim.getModelId())
+                        .id(dim.getId())
+                        .name(dim.getName())
+                        .bizName(dim.getBizName())
+                        .type(SchemaElementType.TAG)
+                        .useCnt(dim.getUseCnt())
+                        .alias(alias)
+                        .schemaValueMaps(schemaValueMaps)
+                        .isTag(dim.getIsTag())
+                        .description(dim.getDescription()).build();
                 tags.add(tagToAdd);
             }
         }
@@ -102,16 +122,25 @@ public class DataSetSchemaBuilder {
                     schemaValueMaps.add(schemaValueMap);
                 }
             }
-            SchemaElement dimToAdd = SchemaElement.builder().dataSetId(resp.getId())
-                    .dataSetName(resp.getName()).model(dim.getModelId()).id(dim.getId())
-                    .name(dim.getName()).bizName(dim.getBizName()).useCnt(dim.getUseCnt())
-                    .alias(alias).schemaValueMaps(schemaValueMaps).isTag(dim.getIsTag())
-                    .description(dim.getDescription()).type(SchemaElementType.DIMENSION).build();
+            SchemaElement dimToAdd = SchemaElement.builder()
+                    .dataSetId(resp.getId())
+                    .dataSetName(resp.getName())
+                    .model(dim.getModelId())
+                    .id(dim.getId())
+                    .name(dim.getName())
+                    .bizName(dim.getBizName())
+                    .useCnt(dim.getUseCnt())
+                    .alias(alias)
+                    .schemaValueMaps(schemaValueMaps)
+                    .isTag(dim.getIsTag())
+                    .description(dim.getDescription())
+                    .type(SchemaElementType.DIMENSION).build();
+            // 设置dimension_type
             dimToAdd.getExtInfo().put(DimensionConstants.DIMENSION_TYPE, dim.getType());
-
+            // 针对维度类型为 time, partition_time,在扩展字段ExtInfo 设置key:time_format value:维度记录ext中的time_format值
             if (dim.isTimeDimension()) {
-                String timeFormat =
-                        String.valueOf(dim.getExt().get(DimensionConstants.DIMENSION_TIME_FORMAT));
+                // 获取ext字段中key:time_format 的值
+                String timeFormat = String.valueOf(dim.getExt().get(DimensionConstants.DIMENSION_TIME_FORMAT));
                 setDefaultTimeFormat(dimToAdd, dim.getTypeParams(), timeFormat);
             }
             dimensions.add(dimToAdd);
@@ -134,12 +163,18 @@ public class DataSetSchemaBuilder {
                     }
                 }
             }
-            SchemaElement dimValueToAdd = SchemaElement.builder().dataSetId(resp.getId())
-                    .dataSetName(resp.getName()).model(dim.getModelId()).id(dim.getId())
-                    .name(dim.getName()).bizName(dim.getBizName()).type(SchemaElementType.VALUE)
+            SchemaElement dimValueToAdd = SchemaElement.builder()
+                    .dataSetId(resp.getId())
+                    .dataSetName(resp.getName())
+                    .model(dim.getModelId())
+                    .id(dim.getId())
+                    .name(dim.getName())
+                    .bizName(dim.getBizName())
+                    .type(SchemaElementType.VALUE)
                     .useCnt(dim.getUseCnt())
                     .alias(new ArrayList<>(Arrays.asList(dimValueAlias.toArray(new String[0]))))
-                    .isTag(dim.getIsTag()).description(dim.getDescription()).build();
+                    .isTag(dim.getIsTag())
+                    .description(dim.getDescription()).build();
             dimensionValues.add(dimValueToAdd);
         }
         return dimensionValues;
@@ -151,13 +186,22 @@ public class DataSetSchemaBuilder {
 
             List<String> alias = SchemaItem.getAliasList(metric.getAlias());
 
-            SchemaElement metricToAdd = SchemaElement.builder().dataSetId(resp.getId())
-                    .dataSetName(resp.getName()).model(metric.getModelId()).id(metric.getId())
-                    .name(metric.getName()).bizName(metric.getBizName())
-                    .type(SchemaElementType.METRIC).useCnt(metric.getUseCnt()).alias(alias)
+            SchemaElement metricToAdd = SchemaElement.builder()
+                    .dataSetId(resp.getId())
+                    .dataSetName(resp.getName())
+                    .model(metric.getModelId())
+                    .id(metric.getId())
+                    .name(metric.getName())
+                    .bizName(metric.getBizName())
+                    .type(SchemaElementType.METRIC)
+                    .useCnt(metric.getUseCnt())
+                    .alias(alias)
                     .relatedSchemaElements(getRelateSchemaElement(metric))
-                    .defaultAgg(metric.getDefaultAgg()).dataFormatType(metric.getDataFormatType())
-                    .isTag(metric.getIsTag()).description(metric.getDescription()).build();
+                    .defaultAgg(metric.getDefaultAgg())
+                    .dataFormatType(metric.getDataFormatType())
+                    .isTag(metric.getIsTag())
+                    .description(metric.getDescription())
+                    .build();
             metrics.add(metricToAdd);
         }
         return metrics;

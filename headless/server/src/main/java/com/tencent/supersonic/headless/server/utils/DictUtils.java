@@ -72,6 +72,13 @@ public class DictUtils {
                 dictItemResp.getType().name(), dictItemResp.getItemId());
     }
 
+    /**
+     * 生成字典任务: 任务名称为 dic_value_{modelId}_{type}_{itemId}
+     * @param dictItemResp
+     * @param user
+     * @param status
+     * @return
+     */
     public DictTaskDO generateDictTaskDO(DictItemResp dictItemResp, User user,
             TaskStatusEnum status) {
         DictTaskDO taskDO = new DictTaskDO();
@@ -134,6 +141,7 @@ public class DictUtils {
 
     public List<String> fetchItemValue(DictItemResp dictItemResp) {
         List<String> lines = new ArrayList<>();
+        // 这里构建的查询条件，是针对维度的,request,只有维度对应数据模型id的集合
         SemanticQueryReq semanticQueryReq = constructQueryReq(dictItemResp);
         semanticQueryReq.setNeedAuth(false);
         String bizName = dictItemResp.getBizName();
@@ -146,24 +154,29 @@ public class DictUtils {
             Map<String, Long> valueAndFrequencyPair = new HashMap<>(2000);
             for (Map<String, Object> line : semanticQueryResp.getResultList()) {
 
-                if (CollectionUtils.isEmpty(line) || !line.containsKey(bizName)
-                        || line.get(bizName) == null || line.size() != 2) {
+                if (CollectionUtils.isEmpty(line)
+                        || !line.containsKey(bizName) // 不包含当前维度字段名
+                        || line.get(bizName) == null  // 当前维度字段名对应的值为空
+                        || line.size() != 2) {
                     continue;
                 }
-                String dimValue = line.get(bizName).toString();
+                String dimValue = line.get(bizName).toString();// `当前维度字段`值
                 Object metricObject = null;
                 for (String key : line.keySet()) {
-                    if (!bizName.equalsIgnoreCase(key)) {
-                        metricObject = line.get(key);
+                    if (!bizName.equalsIgnoreCase(key)) {// 不等于当前维度字段名
+                        metricObject = line.get(key); // 默认认为不等于当前维度字段名的值===`当前维度字段`对应的`指标值`
                     }
                 }
                 if (!StringUtils.isEmpty(dimValue) && Objects.nonNull(metricObject)) {
                     Long metric = Math.round(Double.parseDouble(metricObject.toString()));
+                    //相同维度值 对应的 指标值累加
                     mergeMultivaluedValue(valueAndFrequencyPair, dimValue, metric);
                 }
             }
             String nature = dictItemResp.getNature();
+            // 把每个维度值 通过 维度值 词性(_{modelId}_{维度id}) 词频(指标累加值)
             constructDictLines(valueAndFrequencyPair, lines, nature);
+            // 如果维度配置中有白名单,直接添加
             addWhiteValueLines(dictItemResp, lines, nature);
         } catch (Exception e) {
             log.error("dictItemResp:{},fetchItemValue error:", dictItemResp, e);
@@ -172,7 +185,8 @@ public class DictUtils {
     }
 
     private void addWhiteValueLines(DictItemResp dictItemResp, List<String> lines, String nature) {
-        if (Objects.isNull(dictItemResp) || Objects.isNull(dictItemResp.getConfig())
+        if (Objects.isNull(dictItemResp)
+                || Objects.isNull(dictItemResp.getConfig())
                 || CollectionUtils.isEmpty(dictItemResp.getConfig().getWhiteList())) {
             return;
         }
@@ -205,6 +219,7 @@ public class DictUtils {
             return;
         }
         Map<String, Long> tmp = new HashMap<>();
+        // 如果维度值包含#,则split,然后把`split后的维度值`和`指标值`方法哦tmp中
         if (dimValue.contains(dimMultiValueSplit)) {
             Arrays.stream(dimValue.split(dimMultiValueSplit))
                     .forEach(dimValueSingle -> tmp.put(dimValueSingle, metric));
@@ -260,8 +275,14 @@ public class DictUtils {
         return querySqlReq;
     }
 
+    /**
+     * 这个方法的调用只针对·维度类型·的
+     * @param dictItemResp
+     * @return
+     */
     private QuerySqlReq constructDimQueryReq(DictItemResp dictItemResp) {
-        if (Objects.nonNull(dictItemResp) && Objects.nonNull(dictItemResp.getConfig())
+        if (Objects.nonNull(dictItemResp)
+                && Objects.nonNull(dictItemResp.getConfig())
                 && Objects.nonNull(dictItemResp.getConfig().getMetricId())) {
             // 查询默认指标
             QueryStructReq queryStructReq = generateQueryStruct(dictItemResp);
@@ -299,29 +320,38 @@ public class DictUtils {
         return querySqlReq;
     }
 
+    /**
+     * 1、dictItemResp.getConfig() 一定不为NUll
+     * 2、dictItemResp 类型一定是·维度类型·--只有维度类型的,modelId、bizName才不为null
+     * 3、dictItemResp.getConfig().getMetricId() 一定不等于空
+     * @param dictItemResp
+     * @return
+     */
     private QueryStructReq generateQueryStruct(DictItemResp dictItemResp) {
         QueryStructReq queryStructReq = new QueryStructReq();
-
+        // 添加维度对应的数据模型id
         Set<Long> modelIds = new HashSet<>(Arrays.asList(dictItemResp.getModelId()));
         List<String> groups = new ArrayList<>(Arrays.asList(dictItemResp.getBizName()));
         queryStructReq.setGroups(groups);
-
+        // 这里通过dictItemResp 的配置信息构建维度的数据过滤条件数组
         List<Filter> filters = generateFilters(dictItemResp);
         queryStructReq.setDimensionFilters(filters);
 
         List<Aggregator> aggregators = new ArrayList<>();
+        //dictItemResp.getConfig().getMetricId() 一定不为空
         Long metricId = dictItemResp.getConfig().getMetricId();
         MetricResp metric = metricService.getMetric(metricId);
         String metricBizName = metric.getBizName();
         aggregators.add(new Aggregator(metricBizName, AggOperatorEnum.SUM));
         queryStructReq.setAggregators(aggregators);
+        // 添加指标对应的数据模型id
         modelIds.add(metric.getModelId());
         queryStructReq.setModelIds(modelIds);
 
         List<Order> orders = new ArrayList<>();
         orders.add(new Order(metricBizName, Constants.DESC_UPPER));
         queryStructReq.setOrders(orders);
-
+        //为结构化查询设置日期过滤
         fillStructDateInfo(queryStructReq, dictItemResp);
 
         int limit = Objects.isNull(dictItemResp.getConfig().getLimit()) ? itemValueMaxCount
@@ -336,8 +366,9 @@ public class DictUtils {
         ItemValueConfig config = dictItemResp.getConfig();
 
         ModelResp model = modelService.getModel(dictItemResp.getModelId());
-        // 用户未进行设置
+        // 用户未进行设置,通过数据模型获取 维度类型为:分区时间的维度  between start and end
         if (Objects.isNull(config) || Objects.isNull(config.getDateConf())) {
+            // 这里有bug,没有设置DateConf.dateField字段
             fillStructDateBetween(queryStructReq, model, itemValueDateStart, itemValueDateEnd);
             return;
         }
@@ -361,6 +392,13 @@ public class DictUtils {
         }
     }
 
+    /**
+     * 这里有bug???,为什么没有设置DateConf.dateField字段
+     * @param queryStructReq
+     * @param model
+     * @param itemValueDateStart
+     * @param itemValueDateEnd
+     */
     private void fillStructDateBetween(QueryStructReq queryStructReq, ModelResp model,
             Integer itemValueDateStart, Integer itemValueDateEnd) {
         if (Objects.nonNull(model)) {
@@ -395,7 +433,7 @@ public class DictUtils {
     }
 
     public String generateWhereStr(DictItemResp dictItemResp) {
-        StringJoiner joiner = new StringJoiner(SPACE + AND_UPPER + SPACE);
+        StringJoiner joiner = new StringJoiner(SPACE + AND_UPPER + SPACE);// 空格 and 空格
 
         String bizName = dictItemResp.getBizName();
         ItemValueConfig config = dictItemResp.getConfig();
@@ -429,12 +467,18 @@ public class DictUtils {
                 dateConf.getDateField(), end);
     }
 
+    /**
+     * 只有数据模型存在分区时间 维度类型的时候,才进行时间过滤 &
+     * 只有字典配置存在时间配置json对象(ItemValueConfig)
+     * @param dictItemResp
+     * @return
+     */
     private String generateDictDateFilter(DictItemResp dictItemResp) {
         ItemValueConfig config = dictItemResp.getConfig();
         if (config == null) {
             return "";
         }
-
+        //判断数据模型详情中是否存在维度类型为:DimensionType.partition_time 的维度
         if (!partitionedModel(dictItemResp.getModelId())) {
             return "";
         }
@@ -460,6 +504,11 @@ public class DictUtils {
         return "";
     }
 
+    /**
+     * 判断数据模型详情中是否存在维度类型为:DimensionType.partition_time 的维度
+     * @param modelId
+     * @return
+     */
     private boolean partitionedModel(Long modelId) {
         ModelResp model = modelService.getModel(modelId);
         if (Objects.nonNull(model)) {

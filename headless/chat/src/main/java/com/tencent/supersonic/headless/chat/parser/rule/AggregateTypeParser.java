@@ -23,6 +23,7 @@ import static com.tencent.supersonic.common.pojo.enums.AggregateTypeEnum.DISTINC
  * AggregateTypeParser extracts aggregation type specified in the user query based on keyword
  * matching. Currently, it supports 7 types of aggregation: max, min, sum, avg, topN, distinct
  * count, count.
+ * 是一个用于从用户查询中提取聚合类型信息的语义解析器类
  */
 @Slf4j
 public class AggregateTypeParser implements SemanticParser {

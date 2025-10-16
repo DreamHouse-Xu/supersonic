@@ -60,9 +60,12 @@ public class SqlUtils {
     public SqlUtils init(DatabaseResp database) {
         return SqlUtilsBuilder.getBuilder()
                 .withName(database.getId() + AT_SYMBOL + database.getName())
-                .withType(database.getType()).withJdbcUrl(database.getUrl())
-                .withUsername(database.getUsername()).withPassword(database.getPassword())
-                .withJdbcDataSource(this.jdbcDataSource).withResultLimit(this.resultLimit)
+                .withType(database.getType())
+                .withJdbcUrl(database.getUrl())
+                .withUsername(database.getUsername())
+                .withPassword(database.getPassword())
+                .withJdbcDataSource(this.jdbcDataSource)
+                .withResultLimit(this.resultLimit)
                 .withIsQueryLogEnable(this.isQueryLogEnable).build();
     }
 

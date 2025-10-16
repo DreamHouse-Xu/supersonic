@@ -86,17 +86,49 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         return chatLayerService.retrieve(queryNLReq);
     }
 
+    /**
+     * 请求体:
+     * api case:{
+     *   "queryText": "alice停留时长",
+     *   "chatId": 1,
+     *   "dataSetId": 1,
+     *   "agentId": 1
+     * }
+     *
+     * demo case {
+     *      "queryText": "访问过超音数的部门有哪些",
+     *      "chatId": 1,
+     *      "disableLLM": true,
+     *      "agentId": 1,
+     *      "user":{...}
+     *    }
+     * @param chatParseReq
+     * @return
+     */
     @Override
     public ChatParseResp parse(ChatParseReq chatParseReq) {
         Long queryId = chatParseReq.getQueryId();
         if (Objects.isNull(queryId)) {
+            // 创建s2_chat_query 记录 获取id作为queryId
             queryId = chatManageService.createChatQuery(chatParseReq);
             chatParseReq.setQueryId(queryId);
         }
-
+        // 构建parseContext:
+        // -- ChatParseReq request、
+        // -- ChatParseResp response、
+        // -- Agent agent;
         ParseContext parseContext = buildParseContext(chatParseReq, new ChatParseResp(queryId));
+        // NL2PluginParser:agent配置了第三方插件才启动
+        // NL2SQLParser: agent配置了数据集才启动
+        // PlainTextParser agent没有配置toolConfig 才执行;
+        //        设置语义解析 parseInfo.setQueryMode("PLAIN_TEXT");
+        //        parseContext.getResponse().getSelectedParses().add(parseInfo)
         chatQueryParsers.forEach(p -> p.parse(parseContext));
-
+        // ErrorMsgRewriteProcessor:通过大模型将异常信息改写为更友好和引导性的提示用语
+        // ParseInfoFormatProcessor: 通过解析,改写parseContext.getResponse().getSelectedParses()
+        // QueryRecommendProcessor: 通过向量检索相似 于 当前查询文本的 历史记忆问题列表SimilarQueryRecallResp.queryText
+        //                          更新s2_chat_query.SimilarQueries
+        // TimeCostCalcProcessor: 计算解析耗时
         for (ParseResultProcessor processor : parseResultProcessors) {
             if (processor.accept(parseContext)) {
                 processor.process(parseContext);
@@ -135,9 +167,16 @@ public class ChatQueryServiceImpl implements ChatQueryService {
         return queryResult;
     }
 
+    // ChatParseReq.builder()
+    // .chatId(chatId)
+    // .agentId(agentId)
+    // .queryText(queryText)
+    // .user(defaultUser)
+    // .disableLLM(true).build()
     @Override
     public QueryResult parseAndExecute(ChatParseReq chatParseReq) {
         ChatParseResp parseResp = parse(chatParseReq);
+
         if (CollectionUtils.isEmpty(parseResp.getSelectedParses())) {
             log.debug("chatId:{}, agentId:{}, queryText:{}, parseResp.getSelectedParses() is empty",
                     chatParseReq.getChatId(), chatParseReq.getAgentId(),

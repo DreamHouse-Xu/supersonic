@@ -13,6 +13,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * SemanticQueryReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QueryTagReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QuerySqlsReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QueryStructReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QueryMultiStructReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QueryNLReq (com.tencent.supersonic.headless.api.pojo.request)
+ *    QuerySqlReq (com.tencent.supersonic.headless.api.pojo.request)
+ */
 @Data
 @Slf4j
 public abstract class SemanticQueryReq {

@@ -38,18 +38,19 @@ public class KeywordMapper extends BaseMapper {
         String queryText = chatQueryContext.getRequest().getQueryText();
 
         // 1. hanlpDict Match
-        List<S2Term> terms =
-                HanlpHelper.getTerms(queryText, chatQueryContext.getModelIdToDataSetIds());
-        HanlpDictMatchStrategy hanlpMatchStrategy =
-                ContextUtils.getBean(HanlpDictMatchStrategy.class);
+        HanlpDictMatchStrategy hanlpMatchStrategy = ContextUtils.getBean(HanlpDictMatchStrategy.class);
+        // 这里HanlpDictMatchStrategy 也再一次对查询文本进行分词处理,
+        // 然后只保留 chatQueryContext.getRequest().getDataSetIds()指定数据集id集合中的 词汇
+        // 最后调用matchStrategy.match(chatQueryContext, terms, chatQueryContext.getRequest().getDataSetIds())
         List<HanlpMapResult> hanlpMatchResults = getMatches(chatQueryContext, hanlpMatchStrategy);
+
+        // 这里对查询文本进行分词处理,形成一个S2Term列表,每个元素有:分词块(词汇)、已替换为集合id后的词性,分词块(词汇)的偏移量、分词块(词汇)词频
+        List<S2Term> terms = HanlpHelper.getTerms(queryText, chatQueryContext.getModelIdToDataSetIds());
         convertMapResultToMapInfo(hanlpMatchResults, chatQueryContext, terms);
 
         // 2. database Match
-        DatabaseMatchStrategy databaseMatchStrategy =
-                ContextUtils.getBean(DatabaseMatchStrategy.class);
-        List<DatabaseMapResult> databaseMatchResults =
-                getMatches(chatQueryContext, databaseMatchStrategy);
+        DatabaseMatchStrategy databaseMatchStrategy = ContextUtils.getBean(DatabaseMatchStrategy.class);
+        List<DatabaseMapResult> databaseMatchResults = getMatches(chatQueryContext, databaseMatchStrategy);
         convertMapResultToMapInfo(chatQueryContext, databaseMatchResults);
     }
 
@@ -60,12 +61,13 @@ public class KeywordMapper extends BaseMapper {
         }
 
         HanlpHelper.transLetterOriginal(mapResults);
-        Map<String, Long> wordNatureToFrequency =
+        Map<String, Long> wordNatureToFrequency =//部门_1_1_dimension -> {Long@16511}100000
                 terms.stream().collect(Collectors.toMap(term -> term.getWord() + term.getNature(),
                         term -> Long.valueOf(term.getFrequency()), (value1, value2) -> value2));
 
         for (HanlpMapResult hanlpMapResult : mapResults) {
             for (String nature : hanlpMapResult.getNatures()) {
+                // 在策略匹配的时候已经把磁性中的modelId替换成dataSetId
                 Long dataSetId = NatureHelper.getDataSetId(nature);
                 if (Objects.isNull(dataSetId)) {
                     continue;
@@ -83,9 +85,12 @@ public class KeywordMapper extends BaseMapper {
 
                 Long frequency = wordNatureToFrequency.get(hanlpMapResult.getName() + nature);
                 SchemaElementMatch schemaElementMatch = SchemaElementMatch.builder()
-                        .element(element).frequency(frequency).word(hanlpMapResult.getName())
+                        .element(element)
+                        .frequency(frequency)
+                        .word(hanlpMapResult.getName())
                         .similarity(hanlpMapResult.getSimilarity())
-                        .detectWord(hanlpMapResult.getDetectWord()).build();
+                        .detectWord(hanlpMapResult.getDetectWord())
+                        .build();
                 // doDimValueAliasLogic 将维度值别名进行替换成真实维度值
                 doDimValueAliasLogic(schemaElementMatch);
                 addToSchemaMap(chatQueryContext.getMapInfo(), dataSetId, schemaElementMatch);
@@ -99,7 +104,8 @@ public class KeywordMapper extends BaseMapper {
             Long dimId = element.getId();
             String word = schemaElementMatch.getWord();
             Map<Long, List<DictWord>> dimValueAlias = KnowledgeBaseService.getDimValueAlias();
-            if (Objects.nonNull(dimId) && StringUtils.isNotEmpty(word)
+            if (Objects.nonNull(dimId)
+                    && StringUtils.isNotEmpty(word)
                     && dimValueAlias.containsKey(dimId)) {
                 Map<String, DictWord> aliasAndDictMap = dimValueAlias.get(dimId).stream()
                         .collect(Collectors.toMap(dictWord -> dictWord.getAlias(),
@@ -122,8 +128,10 @@ public class KeywordMapper extends BaseMapper {
                 continue;
             }
             SchemaElementMatch schemaElementMatch = SchemaElementMatch.builder()
-                    .element(schemaElement).word(schemaElement.getName())
-                    .detectWord(match.getDetectWord()).frequency(BaseWordBuilder.DEFAULT_FREQUENCY)
+                    .element(schemaElement)
+                    .word(schemaElement.getName())
+                    .detectWord(match.getDetectWord())
+                    .frequency(BaseWordBuilder.DEFAULT_FREQUENCY)
                     .similarity(EditDistanceUtils.getSimilarity(match.getDetectWord(),
                             schemaElement.getName()))
                     .build();
@@ -132,7 +140,7 @@ public class KeywordMapper extends BaseMapper {
                     schemaElementMatch);
         }
     }
-
+    // 值获取指标和维度的id集合
     private Set<Long> getRegElementSet(SchemaMapInfo schemaMap, SchemaElement schemaElement) {
         List<SchemaElementMatch> elements =
                 schemaMap.getMatchedElements(schemaElement.getDataSetId());

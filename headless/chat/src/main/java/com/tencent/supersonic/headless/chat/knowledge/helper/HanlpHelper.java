@@ -97,10 +97,11 @@ public class HanlpHelper {
             // 2.query txt files，update CustomDictionaryPath
             HdfsFileHelper.resetCustomPath(getDynamicCustomDictionary());
         } else {
+            // 删除.bin cache文件
             FileHelper.deleteCacheFile(HanLP.Config.CustomDictionaryPath);
             FileHelper.resetCustomPath(getDynamicCustomDictionary());
         }
-        // 3.clear trie
+        // 3.clear all trie
         SearchService.clear();
 
         boolean reload = getDynamicCustomDictionary().reload();
@@ -187,8 +188,7 @@ public class HanlpHelper {
 
     public static boolean addToCustomDictionary(DictWord dictWord) {
         log.debug("dictWord:{}", dictWord);
-        return getDynamicCustomDictionary().insert(dictWord.getWord(),
-                dictWord.getNatureWithFrequency());
+        return getDynamicCustomDictionary().insert(dictWord.getWord(),dictWord.getNatureWithFrequency());
     }
 
     public static void removeFromCustomDictionary(DictWord dictWord) {
@@ -218,19 +218,28 @@ public class HanlpHelper {
         SearchService.remove(dictWord, natureList.toArray(new Nature[0]));
     }
 
+    /**
+     *
+     * @param mapResults
+     * @param <T>
+     */
     public static <T extends MapResult> void transLetterOriginal(List<T> mapResults) {
+        // 如果映射结果列表为空，直接返回
         if (CollectionUtils.isEmpty(mapResults)) {
             return;
         }
-
+        // 创建新的结果列表用于存储处理后的结果
         List<T> newResults = new ArrayList<>();
-
+        // 遍历每个映射结果
         for (T mapResult : mapResults) {
             String name = mapResult.getName();
             boolean isAdded = false;
+            // 如果结果名称是存在小写字母 && 自定义词典中包含该词
             if (MultiCustomDictionary.isLowerLetter(name) && CustomDictionary.contains(name)) {
+                // 获取该词在词典中的属性信息
                 CoreDictionary.Attribute attribute = CustomDictionary.get(name);
                 if (attribute != null) {
+                    // 尝试添加该词的原始形式到新的结果newResults中
                     isAdded = addLetterOriginal(newResults, mapResult, attribute);
                 }
             }
@@ -243,17 +252,30 @@ public class HanlpHelper {
         mapResults.addAll(newResults);
     }
 
+    /**
+     * 为小写字母形式的词汇添加其原始形式到结果列表中
+     *
+     * @param mapResults 结果列表，用于存储添加的原始形式词汇
+     * @param mapResult 当前处理的映射结果对象
+     * @param attribute 词汇在词典中的属性信息
+     * @return 是否成功添加了原始形式
+     */
     public static <T extends MapResult> boolean addLetterOriginal(List<T> mapResults, T mapResult,
             CoreDictionary.Attribute attribute) {
+        // 如果属性为空，直接返回false
         if (attribute == null) {
             return false;
         }
         boolean isAdd = false;
+        // 处理HanlpMapResult类型的结果
         if (mapResult instanceof HanlpMapResult) {
             HanlpMapResult hanlpMapResult = (HanlpMapResult) mapResult;
+            // 遍历该结果的所有词性
             for (String nature : hanlpMapResult.getNatures()) {
+                // 获取该词性对应的原始形式
                 String orig = attribute.getOriginal(Nature.fromString(nature));
                 if (orig != null) {
+                    // 创建新的HanlpMapResult并添加到结果列表
                     MapResult addMapResult = new HanlpMapResult(orig, Arrays.asList(nature),
                             hanlpMapResult.getDetectWord(), hanlpMapResult.getSimilarity());
                     mapResults.add((T) addMapResult);
@@ -262,15 +284,16 @@ public class HanlpHelper {
             }
             return isAdd;
         }
-
+        // 获取所有原始形式
         List<String> originals = attribute.getOriginals();
         if (CollectionUtils.isEmpty(originals)) {
             return false;
         }
-
+        // 处理DatabaseMapResult类型的结果
         if (mapResult instanceof DatabaseMapResult) {
             DatabaseMapResult dbMapResult = (DatabaseMapResult) mapResult;
             for (String orig : originals) {
+                // 为每个原始形式创建新的DatabaseMapResult并添加到结果列表
                 DatabaseMapResult addMapResult = new DatabaseMapResult();
                 addMapResult.setName(orig);
                 addMapResult.setSchemaElement(dbMapResult.getSchemaElement());
@@ -278,8 +301,11 @@ public class HanlpHelper {
                 mapResults.add((T) addMapResult);
                 isAdd = true;
             }
-        } else if (mapResult instanceof EmbeddingResult) {
+        }
+        // 处理EmbeddingResult类型的结果
+        else if (mapResult instanceof EmbeddingResult) {
             EmbeddingResult embeddingResult = (EmbeddingResult) mapResult;
+            // 为每个原始形式创建新的EmbeddingResult并添加到结果列表
             for (String orig : originals) {
                 EmbeddingResult addMapResult = new EmbeddingResult();
                 addMapResult.setName(orig);
@@ -295,13 +321,30 @@ public class HanlpHelper {
         return isAdd;
     }
 
+    /**
+     * 对输入text 进行分词 返回 词性‘_dataSetId’开头的 S2Term分词列表
+     * 然后通过modelId - List<Long>datasetIds 替换词性返回S2Term(word、Nature、offset、frequency)
+     * 相同word 相同offset 可能会有不同的Nature
+     * @param text
+     * @param modelIdToDataSetIds
+     * @return
+     */
     public static List<S2Term> getTerms(String text, Map<Long, List<Long>> modelIdToDataSetIds) {
+        // seg 进行分词处理
         return getSegment().seg(text.toLowerCase()).stream()
+                // 只获取term的词性 为 "_"前缀的词
                 .filter(term -> term.getNature().startsWith(DictWordType.NATURE_SPILT))
+                // 转换成S2Term 转换过程中会构建Nature新词性
                 .map(term -> transform2ApiTerm(term, modelIdToDataSetIds))
                 .flatMap(Collection::stream).collect(Collectors.toList());
     }
 
+    /**
+     * 针对分词列表过滤只保留词性中的_dataSetId 在 dataSetIds 内的
+     * @param terms
+     * @param dataSetIds
+     * @return
+     */
     public static List<S2Term> getTerms(List<S2Term> terms, Set<Long> dataSetIds) {
         logTerms(terms);
         if (!CollectionUtils.isEmpty(dataSetIds)) {
@@ -321,6 +364,7 @@ public class HanlpHelper {
     public static List<S2Term> transform2ApiTerm(Term term,
             Map<Long, List<Long>> modelIdToDataSetIds) {
         List<S2Term> s2Terms = Lists.newArrayList();
+        // 将原始词性中的index=1 的 模型ID转换为数据集ID
         List<String> natures = NatureHelper.changeModel2DataSet(String.valueOf(term.getNature()),
                 modelIdToDataSetIds);
         for (String nature : natures) {

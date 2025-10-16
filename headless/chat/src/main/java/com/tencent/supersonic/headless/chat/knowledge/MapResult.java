@@ -8,10 +8,11 @@ import java.io.Serializable;
 @Data
 @ToString
 public abstract class MapResult implements Serializable {
-
+    // 这个是匹配的文本(输出)
     protected String name;
     protected int offset;
 
+    // 这个是检索的文本(输入)
     protected String detectWord;
 
     protected double similarity;

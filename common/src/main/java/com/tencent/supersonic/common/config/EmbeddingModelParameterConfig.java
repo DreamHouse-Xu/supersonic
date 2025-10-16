@@ -18,6 +18,12 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 接口协议:s2.embedding.model.provider:IN_MEMORY BaseUrl:s2.embedding.model.base.url:""
+ * ApiKey:s2.embedding.model.api.key:"" SecretKey:s2.embedding.model.secretKey:"demo"
+ * ModelName:s2.embedding.model.name:"bge-small-zh" 模型路径:s2.embedding.model.path:""
+ * 词汇表路径:s2.embedding.model.vocabulary.path:""
+ */
 @Service("EmbeddingModelParameterConfig")
 @Slf4j
 public class EmbeddingModelParameterConfig extends ParameterConfig {

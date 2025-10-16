@@ -18,6 +18,10 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/**
+ * 1、必要维度检查：验证查询中是否包含了指标定义中必需的维度
+ * 2、维度合法性检查：验证使用的维度是否在指标允许的下钻维度列表中
+ */
 @Component
 @Slf4j
 public class MetricDrillDownChecker {
@@ -38,14 +42,16 @@ public class MetricDrillDownChecker {
         List<String> groupByFields = SqlSelectHelper.getGroupByFields(sql);
         List<String> metricFields = SqlSelectHelper.getAggregateAsFields(sql);
         List<String> whereFields = SqlSelectHelper.getWhereFields(sql);
+        // 把group by 字段和where字段进行合并===》 作为维度字段集合
         List<String> dimensionFields = getDimensionFields(groupByFields, whereFields);
         if (CollectionUtils.isEmpty(metricFields)) {
             return;
         }
+        // 遍历sql中的所有指标 ,检查指标是否有缺失必要的(neccessary=true)维度
         for (String metricName : metricFields) {
             MetricSchemaResp metric = semanticSchemaResp.getMetric(metricName);
-            List<DimensionResp> necessaryDimensions =
-                    getNecessaryDimensions(metric, semanticSchemaResp);
+            // 过滤指标metric中的relate_dimensions字段中的drillDownDimensions 数据元素neccessary=true的所有维度
+            List<DimensionResp> necessaryDimensions = getNecessaryDimensions(metric, semanticSchemaResp);
             List<DimensionResp> dimensionsMissing =
                     getNecessaryDimensionMissing(necessaryDimensions, dimensionFields);
             if (!CollectionUtils.isEmpty(dimensionsMissing)) {
@@ -73,6 +79,7 @@ public class MetricDrillDownChecker {
     /**
      * To check whether the dimension bound to the metric exists, eg: metric like UV is calculated
      * in a certain dimension, it cannot be used on other dimensions.
+     * 找出缺失的必要维度
      */
     private List<DimensionResp> getNecessaryDimensionMissing(
             List<DimensionResp> necessaryDimensions, List<String> dimensionFields) {
@@ -102,6 +109,7 @@ public class MetricDrillDownChecker {
             return true;
         }
         // if this dimension not in relate drill-down dimensions, return false
+        // 指标定义中的relate_dimensions字段中的drillDownDimensions数组中是否包含当前 维度字段????
         return relateDimensions.contains(dimensionName);
     }
 

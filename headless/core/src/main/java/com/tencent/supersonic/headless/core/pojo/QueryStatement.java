@@ -15,6 +15,7 @@ public class QueryStatement {
     private String errMsg;
     private StructQuery structQuery;
     private SqlQuery sqlQuery;
+    //见SqlQueryParser
     private OntologyQuery ontologyQuery;
     private QueryState status = QueryState.SUCCESS;
     private Boolean isS2SQL = false;

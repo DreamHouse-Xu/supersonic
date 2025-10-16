@@ -141,9 +141,9 @@ public class PluginManager {
 
         RetrieveQuery retrieveQuery = RetrieveQuery.builder()
                 .queryTextsList(Collections.singletonList(embeddingText)).build();
-
+        // preset_query_collection 对应的向量存储 (里面的内容是在界面添加插件的时候,把插件问题字符串作为文本添加进去的)
         List<RetrieveQueryResult> resultList = embeddingService.retrieveQuery(
-                embeddingConfig.getPresetCollection(), retrieveQuery, embeddingConfig.getNResult());
+                embeddingConfig.getPresetCollection(), retrieveQuery, embeddingConfig.getNResult());//embeddingConfig.getNResult()默认是1,对应配置项s2.embedding.nResult
 
         if (CollectionUtils.isNotEmpty(resultList)) {
             for (RetrieveQueryResult embeddingResp : resultList) {
@@ -182,7 +182,7 @@ public class PluginManager {
         return embeddingIdSet;
     }
 
-    // num can not bigger than 100
+    // num can not bigger than 100 插件问题数量不可以超过100
     private String generateUniqueEmbeddingId(int num, Long pluginId) {
         if (num < 10) {
             return String.format("%s00%s", pluginId, num);
@@ -194,20 +194,26 @@ public class PluginManager {
     private String getPluginIdFromEmbeddingId(String id) {
         return String.valueOf(Integer.parseInt(id) / 1000);
     }
-
+    //方法用于解析插件是否匹配当前查询上下文，具体功能如下
     public static Pair<Boolean, Set<Long>> resolve(ChatPlugin plugin, ParseContext parseContext) {
+        // 触发一次schema Mapping
         ChatLayerService chatLayerService = ContextUtils.getBean(ChatLayerService.class);
         QueryNLReq queryNLReq = QueryReqConverter.buildQueryNLReq(parseContext);
         SchemaMapInfo schemaMapInfo = chatLayerService.map(queryNLReq).getMapInfo();
+        //如果插件不包含所有数据集(-1)且没有匹配的数据集，返回不匹配
         Set<Long> pluginMatchedDataSet = getPluginMatchedDataSet(plugin, schemaMapInfo);
         if (CollectionUtils.isEmpty(pluginMatchedDataSet) && !plugin.isContainsAllDataSet()) {
             return Pair.of(false, Sets.newHashSet());
         }
+        //如果匹配 pluginMatchedDataSet为匹配的数据集id列表 或者 插件isContainsAllDataSet
+        // 获取ParamOption.ParamType.SEMANTIC 语义类型的参数选项
         List<ParamOption> paramOptions = getSemanticOption(plugin);
         if (CollectionUtils.isEmpty(paramOptions)) {
+            //如果没有ParamOption.ParamType.SEMANTIC类型的参数选项，直接返回匹配结果
             return Pair.of(true, pluginMatchedDataSet);
         }
         Set<Long> matchedDataSet = Sets.newHashSet();
+        //对当前插件-----按数据集ID分组语义参数选项
         Map<Long, List<ParamOption>> paramOptionMap =
                 paramOptions.stream().collect(Collectors.groupingBy(ParamOption::getDataSetId));
         for (Long dataSetId : paramOptionMap.keySet()) {
@@ -216,8 +222,13 @@ public class PluginManager {
                 matchedDataSet.add(dataSetId);
                 continue;
             }
+            // 小结:只有如下情况才匹配成功
+            // 背景:已经对查询文本经过schema Mapping,得到当前agent所有数据集合id对应的schemaMatch列表(即:mapInfo:<数据集id--schemaMatch列表>)
+            // 当前语义参数选项配置的数据集id 有schcemaType==VALUE||ID schemMatch(即elementIdSet不为空)
+            // && 当前数据集id下的选项任何一个elementId(维度id)都在elementIdSet(维度id)中
             boolean matched = true;
             for (ParamOption paramOption : params) {
+                //// 获取指定数据集id & schemaType==VLUE||ID的元素id(对应维度id),如果为空或者 不包含在参数配置选项中 则matched 为false
                 Set<Long> elementIdSet = getSchemaElementMatch(dataSetId, schemaMapInfo);
                 if (CollectionUtils.isEmpty(elementIdSet)) {
                     matched = false;
@@ -238,19 +249,20 @@ public class PluginManager {
         return Pair.of(true, matchedDataSet);
     }
 
+    // 获取指定数据集id & schemaType==VLUE||ID的元素id
     private static Set<Long> getSchemaElementMatch(Long modelId, SchemaMapInfo schemaMapInfo) {
         List<SchemaElementMatch> schemaElementMatches = schemaMapInfo.getMatchedElements(modelId);
         if (org.springframework.util.CollectionUtils.isEmpty(schemaElementMatches)) {
             return Sets.newHashSet();
         }
         return schemaElementMatches.stream()
-                .filter(schemaElementMatch -> SchemaElementType.VALUE
-                        .equals(schemaElementMatch.getElement().getType())
+                .filter(schemaElementMatch ->
+                        SchemaElementType.VALUE.equals(schemaElementMatch.getElement().getType())
                         || SchemaElementType.ID.equals(schemaElementMatch.getElement().getType()))
                 .map(SchemaElementMatch::getElement).map(SchemaElement::getId)
                 .collect(Collectors.toSet());
     }
-
+    //获取插件的语义参数选项
     private static List<ParamOption> getSemanticOption(ChatPlugin plugin) {
         WebBase webBase = JSONObject.parseObject(plugin.getConfig(), WebBase.class);
         if (Objects.isNull(webBase)) {
@@ -264,7 +276,7 @@ public class PluginManager {
                 paramOption -> ParamOption.ParamType.SEMANTIC.equals(paramOption.getParamType()))
                 .collect(Collectors.toList());
     }
-
+    //检查插件支持的数据集是否与查询匹配
     private static Set<Long> getPluginMatchedDataSet(ChatPlugin plugin, SchemaMapInfo mapInfo) {
         Set<Long> matchedDataSets = mapInfo.getMatchedDataSetInfos();
         if (plugin.isContainsAllDataSet()) {

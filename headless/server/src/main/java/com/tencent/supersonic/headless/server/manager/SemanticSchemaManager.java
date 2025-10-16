@@ -52,17 +52,16 @@ public class SemanticSchemaManager {
         });
         ontology.setDimensionMap(model2Dimensions);
 
-        Map<String, List<DimensionYamlTpl>> dimensionYamlTpls = new HashMap<>();
+        Map<String, List<DimensionYamlTpl>> dimensionYamlTpls = new HashMap<>();// 这好像没用
         List<DataModelYamlTpl> dataModelYamlTpls = new ArrayList<>();
-        List<MetricYamlTpl> metricYamlTpls = new ArrayList<>();
+        List<MetricYamlTpl> metricYamlTpls = new ArrayList<>();// 这好像没用
         Map<Long, String> modelIdName = new HashMap<>();
-        schemaService.getSchemaYamlTpl(semanticSchemaResp, dimensionYamlTpls, dataModelYamlTpls,
-                metricYamlTpls, modelIdName);
+        // 这里转换成以上数据结果,下面又通过上面的yamlTpl转换成Resp相关的数据类型结构
+        schemaService.getSchemaYamlTpl(semanticSchemaResp, dimensionYamlTpls, dataModelYamlTpls,metricYamlTpls, modelIdName);
         DatabaseResp databaseResp = semanticSchemaResp.getDatabaseResp();
         ontology.setDatabase(databaseResp);
         if (!CollectionUtils.isEmpty(semanticSchemaResp.getModelRelas())) {
-            ontology.setJoinRelations(
-                    getJoinRelation(semanticSchemaResp.getModelRelas(), modelIdName));
+            ontology.setJoinRelations( getJoinRelation(semanticSchemaResp.getModelRelas(), modelIdName));
         }
         if (!dataModelYamlTpls.isEmpty()) {
             Map<String, ModelResp> dataModelMap =
@@ -213,16 +212,19 @@ public class SemanticSchemaManager {
             Map<Long, String> modelIdName) {
         List<JoinRelation> joinRelations = new ArrayList<>();
         modelRelas.stream().forEach(r -> {
-            if (modelIdName.containsKey(r.getFromModelId())
-                    && modelIdName.containsKey(r.getToModelId())) {
+            if (modelIdName.containsKey(r.getFromModelId()) && modelIdName.containsKey(r.getToModelId())) {
+                // ModelRela中的from、to数据模型id转换成left、right数据模型bizName
                 JoinRelation joinRelation = JoinRelation.builder()
                         .left(modelIdName.get(r.getFromModelId()))
-                        .right(modelIdName.get(r.getToModelId())).joinType(r.getJoinType()).build();
+                        .right(modelIdName.get(r.getToModelId()))
+                        .joinType(r.getJoinType()).build();
                 List<Triple<String, String, String>> conditions = new ArrayList<>();
+                // [{\"leftField\":\"user_name\",\"operator\":\"=\",\"rightField\":\"user_name\"}]
                 r.getJoinConditions().stream().forEach(rr -> {
                     if (FilterOperatorEnum.isValueCompare(rr.getOperator())) {
-                        conditions.add(Triple.of(rr.getLeftField(), rr.getOperator().getValue(),
-                                rr.getRightField()));
+                        conditions.add(
+                                Triple.of(rr.getLeftField(), rr.getOperator().getValue(),rr.getRightField())
+                        );
                     }
                 });
                 joinRelation.setId(r.getId());

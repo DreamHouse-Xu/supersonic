@@ -34,12 +34,17 @@ public class ChatWorkflowEngine {
     private final List<SemanticCorrector> semanticCorrectors =
             CoreComponentFactory.getSemanticCorrectors();
 
+    /**
+     * S2ChatLayerService ParseResp parse(QueryNLReq queryNLReq)
+     * @param initialState
+     * @param queryCtx
+     */
     public void start(ChatWorkflowState initialState, ChatQueryContext queryCtx) {
         ParseResp parseResult = queryCtx.getParseResp();
         queryCtx.setChatWorkflowState(initialState);
         while (queryCtx.getChatWorkflowState() != ChatWorkflowState.FINISHED) {
             switch (queryCtx.getChatWorkflowState()) {
-                case MAPPING:
+                case MAPPING: // 语义映射
                     performMapping(queryCtx);
                     if (queryCtx.getMapInfo().isEmpty()) {
                         parseResult.setState(ParseResp.ParseState.FAILED);
@@ -50,17 +55,18 @@ public class ChatWorkflowEngine {
                         queryCtx.setChatWorkflowState(ChatWorkflowState.PARSING);
                     }
                     break;
-                case PARSING:
+                case PARSING: //语义解析
                     performParsing(queryCtx);
                     if (queryCtx.getCandidateQueries().isEmpty()) {
                         parseResult.setState(ParseResp.ParseState.FAILED);
                         parseResult.setErrorMsg("No semantic queries can be parsed out.");
                         queryCtx.setChatWorkflowState(ChatWorkflowState.FINISHED);
                     } else {
+                        // 代码逻辑上,这里只有一个元素
                         List<SemanticParseInfo> parseInfos = queryCtx.getCandidateQueries().stream()
                                 .map(SemanticQuery::getParseInfo).collect(Collectors.toList());
                         parseResult.setSelectedParses(parseInfos);
-                        if (queryCtx.needSQL()) {
+                        if (queryCtx.needSQL()) {// 只要request.getText2SQLType() 《》 Text2SQLType.NONE,则进行语义sql修正、修正后转换成物理sql(TRANSLATING)
                             queryCtx.setChatWorkflowState(ChatWorkflowState.S2SQL_CORRECTING);
                         } else {
                             parseResult.setState(ParseResp.ParseState.COMPLETED);
@@ -75,6 +81,7 @@ public class ChatWorkflowEngine {
                 case TRANSLATING:
                     long start = System.currentTimeMillis();
                     performTranslating(queryCtx, parseResult);
+                    // 设置语义sql转换成物理sql的耗时
                     parseResult.getParseTimeCost().setSqlTime(System.currentTimeMillis() - start);
                     queryCtx.setChatWorkflowState(ChatWorkflowState.FINISHED);
                     break;
@@ -95,6 +102,21 @@ public class ChatWorkflowEngine {
         }
     }
 
+    /**
+     * com.tencent.supersonic.headless.chat.parser.SemanticParser=\
+     *     com.tencent.supersonic.headless.chat.parser.llm.LLMSqlParser,\
+     *          只有是LLM_OR_RULE才继续执行
+     *          通过agent中的chatAppConfig.S2SQL_PARSER 大模型相关配置驱动大模型解析语义sql,
+     *          写入到ChatQueryContext.candidateQueries中的SemanticParseInfo.sqlInfo中
+     *     com.tencent.supersonic.headless.chat.parser.rule.RuleSqlParser,\
+     *          如果chatQueryContext.getCandidateQueries()不为空,才执行
+     *          step1:通过schema match列表把能匹配上的语义规则查询对象SemanticQuery(构建好SemanticParseInfo)的返回 列表
+     *          step2: 把SemanticQuery列表添加到queryCtx.candidateQueries中,然后再进行new TimeRangeParser(), new AggregateTypeParser()的语义解析
+     *                  这里会触发queryCtx.candidateQueries 只保留分数最高的一条记录
+     *          step3: 最后构建QueryStructReq queryStructReq,bizName转换Name,转换QuerySqlReq,设置parseInfo.getSqlInfo()的ParsedS2SQL、CorrectedS2SQL
+     *     com.tencent.supersonic.headless.chat.parser.QueryTypeParser
+     * @param queryCtx
+     */
     private void performParsing(ChatQueryContext queryCtx) {
         semanticParsers.forEach(parser -> {
             parser.parse(queryCtx);
@@ -102,11 +124,24 @@ public class ChatWorkflowEngine {
                     JsonUtil.toString(queryCtx));
         });
     }
-
+    //
     private void performCorrecting(ChatQueryContext queryCtx) {
         List<SemanticQuery> candidateQueries = queryCtx.getCandidateQueries();
         if (CollectionUtils.isNotEmpty(candidateQueries)) {
             for (SemanticQuery semanticQuery : candidateQueries) {
+                /**
+                 * GrammarCorrector
+                 *     correctors.add(new SelectCorrector());
+                 *     correctors.add(new WhereCorrector());
+                 *     correctors.add(new GroupByCorrector());
+                 *     correctors.add(new AggCorrector());
+                 *     correctors.add(new HavingCorrector());
+                 * RuleSqlCorrector
+                 *     correctors.add(new SchemaCorrector());
+                 *     correctors.add(new TimeCorrector());
+                 *     correctors.add(new GrammarCorrector());
+                 * LLMSqlCorrector    --APP_KEY:S2SQL_CORRECTOR:通过大模型对解析S2SQL做二次修正:默认disable
+                 */
                 for (SemanticCorrector corrector : semanticCorrectors) {
                     corrector.correct(queryCtx, semanticQuery.getParseInfo());
                     if (!ChatWorkflowState.S2SQL_CORRECTING

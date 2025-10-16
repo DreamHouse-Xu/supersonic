@@ -25,6 +25,7 @@ public class InMemoryEmbeddingStoreFactory extends BaseEmbeddingStoreFactory {
     public static final String PERSISTENT_FILE_PRE = "InMemory.";
     private EmbeddingStoreProperties embeddingStore;
 
+    // EmbeddingStoreConfig 由 EmbeddingStoreParameterConfig构建
     public InMemoryEmbeddingStoreFactory(EmbeddingStoreConfig storeConfig) {
         this(createPropertiesFromConfig(storeConfig));
     }
@@ -40,6 +41,7 @@ public class InMemoryEmbeddingStoreFactory extends BaseEmbeddingStoreFactory {
         return embeddingStore;
     }
 
+    // 首次创建的时候,先通过磁盘恢复
     @Override
     public synchronized EmbeddingStore createEmbeddingStore(String collectionName) {
         InMemoryEmbeddingStore<TextSegment> embeddingStore = reloadFromPersistFile(collectionName);
@@ -57,9 +59,9 @@ public class InMemoryEmbeddingStoreFactory extends BaseEmbeddingStoreFactory {
         InMemoryEmbeddingStore<TextSegment> embeddingStore = null;
         try {
             EmbeddingConfig embeddingConfig = ContextUtils.getBean(EmbeddingConfig.class);
-            if (Files.exists(filePath)
-                    && !collectionName.equals(embeddingConfig.getMetaCollectionName())
-                    && !collectionName.equals(embeddingConfig.getText2sqlCollectionName())) {
+            if (Files.exists(filePath)// 路径存在
+                    && !collectionName.equals(embeddingConfig.getMetaCollectionName())// 不是meta_collection
+                    && !collectionName.equals(embeddingConfig.getText2sqlCollectionName())) {//不是text2dsl_agent_collection
                 embeddingStore = InMemoryEmbeddingStore.fromFile(filePath);
                 embeddingStore.entries = new CopyOnWriteArraySet<>(embeddingStore.entries);
                 log.info("embeddingStore reload from file:{}", filePath);
@@ -96,6 +98,11 @@ public class InMemoryEmbeddingStoreFactory extends BaseEmbeddingStoreFactory {
         }
     }
 
+    /**
+     * 如果持久化路径不为空 则返回:InMemory.{collectionName} Path
+     * @param collectionName
+     * @return
+     */
     private Path getPersistPath(String collectionName) {
         String persistFile = PERSISTENT_FILE_PRE + collectionName;
         String persistPath = embeddingStore.getPersistPath();

@@ -36,6 +36,31 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 主要用于处理维度值的映射和转换，提升用户查询体验
+ * 主要功能
+ * 1、维度值别名转换：将用户输入的别名转换为数据库中的技术名称
+ * 2、查询结果展示优化：将技术名称转换为业务友好的展示名称
+ * 3、查询透明化：让用户可以用自然语言查询，系统自动转换为标准查询
+ *
+ * --查询前处理（Filter 转换
+ *用户查询
+ *  QueryStructReq queryStructReq = new QueryStructReq();
+ *  queryStructReq.setDimensionFilters(Arrays.asList(
+ *     new Filter("region", FilterOperatorEnum.EQUALS, "北京")  // 用户输入"北京"
+ *  ));
+ *系统转换
+ *  DimValueMap: techName="BEIJING", bizName="北京市", alias=["北京", "首都"]
+ *  转换后: new Filter("region", FilterOperatorEnum.EQUALS, "BEIJING")
+ * --  查询后处理（结果转换）
+ * 数据库返回结果
+ * Map<String, Object> result = new HashMap<>();
+ * result.put("region", "BEIJING");  // 数据库中的技术名称
+ * 系统转换
+ * DimValueMap: techName="BEIJING", bizName="北京市"
+ * 转换后: result.put("region", "北京市");  // 展示给用户的业务名称
+ *
+ */
 @Aspect
 @Component
 @Slf4j
@@ -94,8 +119,8 @@ public class DimValueAspect {
         log.debug("correctorSql before replacing:{}", sql);
         List<FieldExpression> fieldExpressionList = SqlSelectHelper.getWhereExpressions(sql);
         List<DimensionResp> dimensions = dimensionService.getDimensions(metaFilter);
-        Set<String> fieldNames =
-                dimensions.stream().map(SchemaItem::getName).collect(Collectors.toSet());
+        // 维度名称列表
+        Set<String> fieldNames = dimensions.stream().map(SchemaItem::getName).collect(Collectors.toSet());
         Map<String, Map<String, String>> filedNameToValueMap = new HashMap<>();
         for (FieldExpression expression : fieldExpressionList) {
             if (!fieldNames.contains(expression.getFieldName())) {
@@ -109,8 +134,8 @@ public class DimValueAspect {
                 // consider '=' filter
                 if (expression.getOperator().equals(FilterOperatorEnum.EQUALS.getValue())) {
                     dimension.getDimValueMaps().stream().forEach(dimValue -> {
-                        if (!CollectionUtils.isEmpty(dimValue.getAlias()) && dimValue.getAlias()
-                                .contains(expression.getFieldValue().toString())) {
+                        if (!CollectionUtils.isEmpty(dimValue.getAlias())
+                                && dimValue.getAlias().contains(expression.getFieldValue().toString())) {
                             getFiledNameToValueMap(filedNameToValueMap,
                                     expression.getFieldValue().toString(), dimValue.getTechName(),
                                     expression.getFieldName());
@@ -121,6 +146,14 @@ public class DimValueAspect {
                 replaceInCondition(expression, dimension, filedNameToValueMap);
             }
         }
+        //  String replaceSql = "select 歌曲名 from 歌曲库 where datediff('day', 发布日期, '2023-08-09') <= 1 "
+        //                + "and 歌手名 = '杰伦' and 数据日期 = '2023-08-09' and 歌曲发布时 = '2023-08-01'"
+        //                + " order by 播放量 desc limit 11";
+        //        Map<String, Map<String, String>> filedNameToValueMap = new HashMap<>();
+        //        Map<String, String> valueMap = new HashMap<>();
+        //        valueMap.put("杰伦", "周杰伦");
+        //        filedNameToValueMap.put("歌手名", valueMap);
+        // 针对value值进行替换
         sql = SqlReplaceHelper.replaceValue(sql, filedNameToValueMap);
         log.debug("correctorSql after replacing:{}", sql);
         querySqlReq.setSql(sql);

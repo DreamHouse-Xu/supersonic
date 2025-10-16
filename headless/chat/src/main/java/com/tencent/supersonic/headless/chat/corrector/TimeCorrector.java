@@ -50,7 +50,7 @@ public class TimeCorrector extends BaseSemanticCorrector {
         if (CollectionUtils.isEmpty(whereFields) || !whereFields.contains(partitionDimension)) {
             TimeDefaultConfig timeConfig;
             QueryConfig queryConfig = dataSetSchema.getQueryConfig();
-            if (QueryType.AGGREGATE.equals(semanticParseInfo.getQueryType())) {
+            if (QueryType.AGGREGATE.equals(semanticParseInfo.getQueryType())) {//如果查询类型为聚合,则通过聚合类型默认配置获取时间默认配置
                 timeConfig = queryConfig.getAggregateTypeDefaultConfig().getTimeDefaultConfig();
             } else {
                 timeConfig = queryConfig.getDetailTypeDefaultConfig().getTimeDefaultConfig();

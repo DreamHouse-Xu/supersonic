@@ -16,6 +16,7 @@ public class StructQuery {
     private List<String> groups = new ArrayList();
     private List<Aggregator> aggregators = new ArrayList();
     private List<Order> orders = new ArrayList();
+    //---通过维度类型的字典配置构建出来的Filter
     private List<Filter> dimensionFilters = new ArrayList();
     private List<Filter> metricFilters = new ArrayList();
     private DateConf dateInfo;

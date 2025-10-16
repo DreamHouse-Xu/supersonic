@@ -66,6 +66,13 @@ public class S2ChatLayerService implements ChatLayerService {
     @Override
     public ParseResp parse(QueryNLReq queryNLReq) {
         ParseResp parseResp = new ParseResp(queryNLReq.getQueryText());
+        // 构建queryCtz:ChatQueryContext
+        // 1------ 通过queryNLReq初始化SchemaMapInfo mapInfo
+        //        SemanticParseInfo parseInfo = request.getSelectedParseInfo();
+        //        if (Objects.nonNull(parseInfo) && Objects.nonNull(parseInfo.getDataSetId())) {
+        //            mapInfo.setMatchedElements(parseInfo.getDataSetId(), parseInfo.getElementMatches());
+        //        }
+        // 指定datasetid集合的SemanticSchema、modelIdToDataSetIds
         ChatQueryContext queryCtx = buildChatQueryContext(queryNLReq);
         queryCtx.setParseResp(parseResp);
         if (queryCtx.getMapInfo().isEmpty()) {

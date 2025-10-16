@@ -17,8 +17,50 @@ import java.util.stream.Collectors;
 public class DataSetResp extends SchemaItem {
 
     private Long domainId;
-
+    /**
+     * 数据集详情
+     * {
+     *       "dataSetModelConfigs": [{
+     *         "dimensions": [1, 2], //维度id
+     *         "id": 1,     //模型id
+     *         "includesAll": false,//默认值,暂时不知道是什么含义
+     *         "metrics": [] //指标id
+     *       }, {
+     *         "dimensions": [3, 4],
+     *         "id": 2,
+     *         "includesAll": false,
+     *         "metrics": [2, 3, 4]
+     *       }, {
+     *         "dimensions": [5, 6, 7],
+     *         "id": 3,
+     *         "includesAll": false,
+     *         "metrics": [1]
+     *       }]
+     * }
+     */
     private DataSetDetail dataSetDetail;
+
+    /**
+     * {
+     *         "aggregateTypeDefaultConfig": {
+     *           "limit": 200,
+     *           "timeDefaultConfig": {
+     *             "period": "DAY",
+     *             "timeMode": "RECENT",
+     *             "unit": 7
+     *           }
+     *         },
+     *         "detailTypeDefaultConfig": {
+     *           "limit": 500,
+     *           "timeDefaultConfig": {
+     *             "period": "DAY",
+     *             "timeMode": "LAST",
+     *             "unit": 1
+     *           }
+     *         }
+     *       }
+     */
+    private QueryConfig queryConfig = new QueryConfig();
 
     private String alias;
 
@@ -28,7 +70,7 @@ public class DataSetResp extends SchemaItem {
 
     private List<String> adminOrgs = new ArrayList<>();
 
-    private QueryConfig queryConfig = new QueryConfig();
+
 
     public List<Long> metricIds() {
         return getDataSetModelConfigs().stream().map(DataSetModelConfig::getMetrics)

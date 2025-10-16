@@ -36,8 +36,10 @@ public class LLMRequestService {
         String queryText = queryCtx.getRequest().getQueryText();
 
         LLMReq.LLMSchema llmSchema = new LLMReq.LLMSchema();
+        // 如果映射字段小于或等于该阈值，则将数据集所有字段输入LLM 默认:3
         int fieldCntThreshold =
                 Integer.valueOf(parserConfig.getParameterValue(PARSER_FIELDS_COUNT_THRESHOLD));
+        // 如果映射字段小于或等于该阈值，则将数据集所有指标和维度字段schema输入LLM
         if (queryCtx.getMapInfo().getMatchedElements(dataSetId).size() <= fieldCntThreshold) {
             llmSchema.setMetrics(queryCtx.getSemanticSchema().getMetrics());
             llmSchema.setDimensions(queryCtx.getSemanticSchema().getDimensions());
@@ -45,10 +47,7 @@ public class LLMRequestService {
             llmSchema.setMetrics(getMappedMetrics(queryCtx, dataSetId));
             llmSchema.setDimensions(getMappedDimensions(queryCtx, dataSetId));
         }
-
-        LLMReq llmReq = new LLMReq();
-        llmReq.setQueryText(queryText);
-        llmReq.setSchema(llmSchema);
+        // 数据库类型与数据库版本
         Pair<String, String> databaseInfo = getDatabaseType(queryCtx, dataSetId);
         llmSchema.setDatabaseType(databaseInfo.first);
         llmSchema.setDatabaseVersion(databaseInfo.second);
@@ -56,15 +55,18 @@ public class LLMRequestService {
         llmSchema.setDataSetName(dataSetIdToName.get(dataSetId));
         llmSchema.setPartitionTime(getPartitionTime(queryCtx, dataSetId));
         llmSchema.setPrimaryKey(getPrimaryKey(queryCtx, dataSetId));
-
+        //是否将Mapper探测识别到的`维度值`提供给大模型 默认是:true
         boolean linkingValueEnabled =
                 Boolean.parseBoolean(parserConfig.getParameterValue(PARSER_LINKING_VALUE_ENABLE));
         if (linkingValueEnabled) {
             llmSchema.setValues(getMappedValues(queryCtx, dataSetId));
         }
-
+        LLMReq llmReq = new LLMReq();
+        llmReq.setQueryText(queryText);
+        llmReq.setSchema(llmSchema);
         llmReq.setCurrentDate(DateUtils.getBeforeDate(0));
         llmReq.setTerms(getMappedTerms(queryCtx, dataSetId));
+        //LLM解析生成S2SQL策略 默认:ONE_PASS_SELF_CONSISTENCY通过投票方式一步生成sql
         llmReq.setSqlGenType(
                 LLMReq.SqlGenType.valueOf(parserConfig.getParameterValue(PARSER_STRATEGY_TYPE)));
         llmReq.setChatAppConfig(queryCtx.getRequest().getChatAppConfig());
@@ -75,9 +77,11 @@ public class LLMRequestService {
 
     public LLMResp runText2SQL(LLMReq llmReq) {
         SqlGenStrategy sqlGenStrategy = SqlGenStrategyFactory.get(llmReq.getSqlGenType());
-        String dataSet = llmReq.getSchema().getDataSetName();
+
         LLMResp result = sqlGenStrategy.generate(llmReq);
         result.setQuery(llmReq.getQueryText());
+        // 数据集名称
+        String dataSet = llmReq.getSchema().getDataSetName();
         result.setDataSet(dataSet);
         return result;
     }
@@ -88,16 +92,17 @@ public class LLMRequestService {
         if (CollectionUtils.isEmpty(matchedElements)) {
             return new ArrayList<>();
         }
-        return matchedElements.stream().filter(schemaElementMatch -> {
-            SchemaElementType elementType = schemaElementMatch.getElement().getType();
-            return SchemaElementType.TERM.equals(elementType);
-        }).map(schemaElementMatch -> {
-            LLMReq.Term term = new LLMReq.Term();
-            term.setName(schemaElementMatch.getElement().getName());
-            term.setDescription(schemaElementMatch.getElement().getDescription());
-            term.setAlias(schemaElementMatch.getElement().getAlias());
-            return term;
-        }).collect(Collectors.toList());
+        return matchedElements.stream()
+                .filter(schemaElementMatch -> {
+                    SchemaElementType elementType = schemaElementMatch.getElement().getType();
+                    return SchemaElementType.TERM.equals(elementType);
+                }).map(schemaElementMatch -> {
+                    LLMReq.Term term = new LLMReq.Term();
+                    term.setName(schemaElementMatch.getElement().getName());
+                    term.setDescription(schemaElementMatch.getElement().getDescription());
+                    term.setAlias(schemaElementMatch.getElement().getAlias());
+                    return term;
+                }).collect(Collectors.toList());
     }
 
     protected List<LLMReq.ElementValue> getMappedValues(@NotNull ChatQueryContext queryCtx,
@@ -108,11 +113,11 @@ public class LLMRequestService {
             return new ArrayList<>();
         }
         Set<LLMReq.ElementValue> valueMatches = matchedElements.stream()
-                .filter(elementMatch -> !elementMatch.isInherited()).filter(schemaElementMatch -> {
+                .filter(elementMatch -> !elementMatch.isInherited())
+                .filter(schemaElementMatch -> {
                     SchemaElementType type = schemaElementMatch.getElement().getType();
-                    return SchemaElementType.VALUE.equals(type)
-                            || SchemaElementType.ID.equals(type);
-                }).map(elementMatch -> {
+                    return SchemaElementType.VALUE.equals(type) || SchemaElementType.ID.equals(type);})
+                .map(elementMatch -> {
                     LLMReq.ElementValue elementValue = new LLMReq.ElementValue();
                     elementValue.setFieldName(elementMatch.getElement().getName());
                     elementValue.setFieldValue(elementMatch.getWord());

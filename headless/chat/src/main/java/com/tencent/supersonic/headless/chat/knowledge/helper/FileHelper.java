@@ -17,7 +17,7 @@ public class FileHelper {
     public static final String FILE_SPILT = File.separator;
 
     public static void deleteCacheFile(String[] path) throws IOException {
-
+        ///Users/xujiale/iwhaleProject/edu/supersonic/launchers/standalone/target/classes/data/dictionary/custom/
         String customPath = getCustomPath(path);
         File customFolder = new File(customPath);
 

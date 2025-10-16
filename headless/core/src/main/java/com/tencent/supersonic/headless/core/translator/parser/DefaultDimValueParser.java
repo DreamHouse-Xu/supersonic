@@ -37,6 +37,7 @@ public class DefaultDimValueParser implements QueryParser {
 
     @Override
     public void parse(QueryStatement queryStatement) {
+        // 找出有默认值的所有维度
         List<DimSchemaResp> dimensions = queryStatement.getOntology().getDimensions().stream()
                 .filter(dimension -> !CollectionUtils.isEmpty(dimension.getDefaultValues()))
                 .collect(Collectors.toList());
@@ -44,8 +45,8 @@ public class DefaultDimValueParser implements QueryParser {
             return;
         }
         String sql = queryStatement.getSqlQuery().getSql();
-        List<String> whereFields =
-                SqlSelectHelper.getWhereFields(sql).stream().collect(Collectors.toList());
+        List<String> whereFields = SqlSelectHelper.getWhereFields(sql).stream().collect(Collectors.toList());
+        // 如果where条件有字段,则直接返回
         if (!CollectionUtils.isEmpty(whereFields)) {
             return;
         }

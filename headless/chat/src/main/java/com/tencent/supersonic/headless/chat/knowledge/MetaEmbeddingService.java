@@ -43,7 +43,7 @@ public class MetaEmbeddingService {
                             .collect(Collectors.toList()));
             retrieveQuery.setFilterCondition(filterCondition);
         }
-
+        //meta_collection
         String collectionName = embeddingConfig.getMetaCollectionName();
         List<RetrieveQueryResult> resultList =
                 embeddingService.retrieveQuery(collectionName, retrieveQuery, num);
@@ -52,6 +52,7 @@ public class MetaEmbeddingService {
         }
         // Filter and process query results.
         return resultList.stream()
+                // 这里会设置每个检索结果对象的元素 设置datasetId
                 .map(result -> getRetrieveQueryResult(modelIdToDataSetIds, result))
                 .filter(result -> CollectionUtils.isNotEmpty(result.getRetrieval()))
                 .collect(Collectors.toList());
@@ -60,18 +61,23 @@ public class MetaEmbeddingService {
     private static RetrieveQueryResult getRetrieveQueryResult(
             Map<Long, List<Long>> modelIdToDataSetIds, RetrieveQueryResult result) {
         List<Retrieval> retrievals = result.getRetrieval();
+        // 如果检索结果为空，直接返回原结果
         if (CollectionUtils.isEmpty(retrievals)) {
             return result;
         }
         // Process each Retrieval object.
+        // 处理每个检索结果对象 *flatMap* 每个原始的 Retrieval 对象可能需要转换为多个新的 Retrieval 对象
         List<Retrieval> updatedRetrievals = retrievals.stream().flatMap(retrieval -> {
+            // 从元数据中获取模型ID
             Long modelId = Retrieval.getLongId(retrieval.getMetadata().get("modelId"));
+            // 根据模型ID获取对应的数据集ID列表
             List<Long> dataSetIds = modelIdToDataSetIds.get(modelId);
-
+            // 如果没有找到对应的数据集ID，返回原始检索结果
             if (CollectionUtils.isEmpty(dataSetIds)) {
                 return Stream.of(retrieval);
             }
-
+            // 为每个数据集ID创建一个新的检索结果副本
+            // 一个模型ID可能对应多个数据集ID，需要为每个数据集ID创建一个新的检索结
             return dataSetIds.stream().map(dataSetId -> {
                 Retrieval newRetrieval = new Retrieval();
                 BeanUtils.copyProperties(retrieval, newRetrieval);

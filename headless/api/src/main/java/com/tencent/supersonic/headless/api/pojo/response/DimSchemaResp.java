@@ -11,6 +11,7 @@ import java.util.Set;
 public class DimSchemaResp extends DimensionResp {
 
     private Long useCnt = 0L;
+    // 针对维度表达式内的字段进行收集,见:DimExpressionParser
     private Set<String> fields = Sets.newHashSet();
 
     @Override

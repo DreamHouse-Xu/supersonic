@@ -32,9 +32,12 @@ public class PromptHelper {
     private ExemplarService exemplarService;
 
     public List<List<Text2SQLExemplar>> getFewShotExemplars(LLMReq llmReq) {
+        //exemplar向量检索召回个数 默认:10
         int exemplarRecallNumber =
                 Integer.valueOf(parserConfig.getParameterValue(PARSER_EXEMPLAR_RECALL_NUMBER));
+        //few-shot样例个数 默认:3
         int fewShotNumber = Integer.valueOf(parserConfig.getParameterValue(PARSER_FEW_SHOT_NUMBER));
+        //"self-consistency执行个数",默认:1     "执行越多效果可能越好，但token消耗越大"
         int selfConsistencyNumber =
                 Integer.valueOf(parserConfig.getParameterValue(PARSER_SELF_CONSISTENCY_NUMBER));
 
@@ -45,20 +48,25 @@ public class PromptHelper {
 
         int recallSize = exemplarRecallNumber - llmReq.getDynamicExemplars().size();
         if (recallSize > 0) {
+            //向量检索text2dsl_agent_collection 对应的EmbeddingStore
             exemplars.addAll(exemplarService.recallExemplars(llmReq.getQueryText(), recallSize));
         }
 
         List<List<Text2SQLExemplar>> results = new ArrayList<>();
         // use random collection of exemplars for each self-consistency inference
         for (int i = 0; i < selfConsistencyNumber; i++) {
+            // 1. 创建示例列表副本
             List<Text2SQLExemplar> shuffledList = new ArrayList<>(exemplars);
+            // 2. 随机打乱顺序
             Collections.shuffle(shuffledList);
+            // 3. 选择前 fewShotNumber 个示例
             results.add(shuffledList.subList(0, Math.min(shuffledList.size(), fewShotNumber)));
         }
 
         return results;
     }
 
+    // CurrentDate=当前时间[,PriorKnowledge=[%s]][,[Database does not support with statement]][,DomainTerms=[<专业术语名称 COMMENT '描述'>,<%s COMMENT '%s'>]]
     public String buildSideInformation(LLMReq llmReq) {
         String currentDate = llmReq.getCurrentDate();
         List<String> sideInfos = Lists.newArrayList();
@@ -82,8 +90,11 @@ public class PromptHelper {
     }
 
     public String buildSchemaStr(LLMReq llmReq) {
+        // 数据集名称
         String tableStr = llmReq.getSchema().getDataSetName();
 
+        //metrics
+        //["< 指标名[ ALIAS 'a1,a2,'][ FORMAT 'dataFormt'][ COMMENT '指标描述'][ AGGREGATE '聚合函数名']>"]
         List<String> metrics = Lists.newArrayList();
         llmReq.getSchema().getMetrics().stream().forEach(metric -> {
             StringBuilder metricStr = new StringBuilder();
@@ -110,7 +121,8 @@ public class PromptHelper {
             metricStr.append(">");
             metrics.add(metricStr.toString());
         });
-
+        //dimensions
+        //["< 维度名[ ALIAS 'a1;a2;'][ FORMAT 'dataFormt'][ COMMENT '指标描述']>"]
         List<String> dimensions = Lists.newArrayList();
         llmReq.getSchema().getDimensions().stream().forEach(dimension -> {
             StringBuilder dimensionStr = new StringBuilder();
@@ -130,7 +142,7 @@ public class PromptHelper {
             dimensionStr.append(">");
             dimensions.add(dimensionStr.toString());
         });
-
+        //valuse : ["<字段名='字段值'>"]
         List<String> values = Lists.newArrayList();
         llmReq.getSchema().getValues().stream().forEach(value -> {
             StringBuilder valueStr = new StringBuilder();
@@ -139,14 +151,14 @@ public class PromptHelper {
             valueStr.append(String.format("<%s='%s'>", fieldName, fieldValue));
             values.add(valueStr.toString());
         });
-
+        //partitionTime 分区时间名称 FORMAT '时间格式'
         String partitionTimeStr = "";
         if (llmReq.getSchema().getPartitionTime() != null) {
             partitionTimeStr =
                     String.format("%s FORMAT '%s'", llmReq.getSchema().getPartitionTime().getName(),
                             llmReq.getSchema().getPartitionTime().getTimeFormat());
         }
-
+        //primaryKey 主键名称
         String primaryKeyStr = "";
         if (llmReq.getSchema().getPrimaryKey() != null) {
             primaryKeyStr = String.format("%s", llmReq.getSchema().getPrimaryKey().getName());

@@ -17,6 +17,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+/**
+ * 环比计算（RATIO_ROLL）
+ * 计算指标相对于前一周期的增长率
+ * 例如：今日销售额相对于昨日的增长率
+ * 同比计算（RATIO_OVER）
+ * 计算指标相对于去年同期的增长率
+ * 例如：本月销售额相对于去年同月的增长率
+ */
 @Component("MetricRatioParser")
 @Slf4j
 public class MetricRatioParser implements QueryParser {
@@ -28,7 +36,8 @@ public class MetricRatioParser implements QueryParser {
 
     @Override
     public boolean accept(QueryStatement queryStatement) {
-        if (Objects.isNull(queryStatement.getStructQuery()) || queryStatement.getIsS2SQL()
+        if (Objects.isNull(queryStatement.getStructQuery())
+                || queryStatement.getIsS2SQL()
                 || !isRatioAccept(queryStatement.getStructQuery())) {
             return false;
         }
@@ -80,6 +89,7 @@ public class MetricRatioParser implements QueryParser {
         OntologyQuery ontologyQuery = queryStatement.getOntologyQuery();
         ontologyQuery.setAggOption(AggOption.AGGREGATION);
         String metricTableName = "v_metric_tb_tmp";
+        //true:同比计算
         boolean isOver = isOverRatio(structQuery);
         String sql = "";
 

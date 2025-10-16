@@ -25,11 +25,16 @@ public class ChatQueryContext implements Serializable {
 
     private QueryNLReq request;
     private ParseResp parseResp;
+    // 数据库中所有online状态的数据集的详情中的DataSetModelConfigs数组--构建出的modelId 《-》 数据集合id列表 映射关系
     private Map<Long, List<Long>> modelIdToDataSetIds;
-    private List<SemanticQuery> candidateQueries = new ArrayList<>();
-    private SchemaMapInfo mapInfo = new SchemaMapInfo();
+    // 通过request对象中的Set<Long> dataSetIds 构建语义schema,一般dataSetIds.size=1
     @JsonIgnore
     private SemanticSchema semanticSchema;
+
+    private List<SemanticQuery> candidateQueries = new ArrayList<>();
+    //所有达到匹配阈值要求的schema项及其相似度得分一并保存到info对象
+    private SchemaMapInfo mapInfo = new SchemaMapInfo();
+
     private ChatWorkflowState chatWorkflowState;
 
     public ChatQueryContext() {

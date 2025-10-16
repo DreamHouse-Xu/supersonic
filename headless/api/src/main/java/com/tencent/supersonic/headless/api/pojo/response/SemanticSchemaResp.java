@@ -16,13 +16,18 @@ import java.util.Set;
 @AllArgsConstructor
 @NoArgsConstructor
 public class SemanticSchemaResp {
-
+   // 如果schemaType == MODEL 则dataSetId、dataSetResp 为空
     private Long dataSetId;
     private List<Long> modelIds;
+    // DATASET, MODEL
     private SchemaType schemaType;
+    // modelIds不同数据模型下的指标
     private List<MetricSchemaResp> metrics = Lists.newArrayList();
+    // modelIds不同数据模型下的维度
     private List<DimSchemaResp> dimensions = Lists.newArrayList();
+    // modelIds不同数据模型下的模型关系
     private List<ModelRela> modelRelas = Lists.newArrayList();
+    // modelIds不同数据模型
     private List<ModelResp> modelResps = Lists.newArrayList();
     private DataSetResp dataSetResp;
     private DatabaseResp databaseResp;

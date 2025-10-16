@@ -45,8 +45,13 @@ public class MetricExpressionParser implements QueryParser {
         }
     }
 
-    private Map<String, String> getMetricExpressions(SemanticSchemaResp semanticSchema,
-            OntologyQuery ontologyQuery) {
+    /**
+     * 构建标签bizName 和 表达式 映射关系&返回
+     * @param semanticSchema
+     * @param ontologyQuery
+     * @return
+     */
+    private Map<String, String> getMetricExpressions(SemanticSchemaResp semanticSchema,OntologyQuery ontologyQuery) {
 
         List<MetricSchemaResp> allMetrics = semanticSchema.getMetrics();
         Set<MetricSchemaResp> queryMetrics = ontologyQuery.getMetrics();
@@ -54,6 +59,7 @@ public class MetricExpressionParser implements QueryParser {
         log.debug("begin to generateDerivedMetric {} [{}]", queryMetrics);
 
         Set<String> allFields = new HashSet<>();
+        // 收集数据模型中的所有度量bizName与度量的map
         Map<String, Measure> allMeasures = new HashMap<>();
         semanticSchema.getModelResps().forEach(modelResp -> {
             allFields.addAll(modelResp.getFieldList());
@@ -66,8 +72,25 @@ public class MetricExpressionParser implements QueryParser {
         Map<String, String> visitedMetrics = new HashMap<>();
         Map<String, String> metric2Expr = new HashMap<>();
         for (MetricSchemaResp queryMetric : queryMetrics) {
-            String fieldExpr = buildFieldExpr(allMetrics, allMeasures, queryMetric.getExpr(),
-                    queryMetric.getMetricDefineType(), visitedMetrics);
+    /**
+     * 例如:
+     * 查询指标[指标定义类型:FIELD,指标类型:DERIVED] name=访问用户数 bizName=uv,expr=count(distinct user_name)
+     *      直接返回 count(distinct user_name)
+     * 查询指标[指标定义类型:FIELD,指标类型:DERIVED] name=访问次数 bizName=pv,expr=count(1)
+     *      直接返回 count(1)
+     *
+     * 查询指标[指标定义类型:MEASURE,指标类型:ATOMIC] name=停留时长 bizName=stay_hours,expr=stay_hours
+     *      通过数据模型详情中的度量构建 "%s (%s) 聚合表达式返回
+     *
+     * 查询指标[指标定义类型:METRIC,指标类型:DERIVED] name=人均访问次数 bizName=pv_avg,expr=pv/uv
+     *      其中pv/uv 有两个字段pv、uv 则递归构建字段表达式(通过map结构收集),最后替换当前查询指标表达式
+     *      返回 count(1)/count(distinct user_name)
+     *
+     */
+            String fieldExpr = buildFieldExpr(allMetrics, allMeasures,
+                    queryMetric.getExpr(),
+                    queryMetric.getMetricDefineType(),
+                    visitedMetrics);
             // add all fields referenced in the expression
             queryMetric.getFields().addAll(SqlSelectHelper.getFieldsFromExpr(fieldExpr));
             queryFields.addAll(queryMetric.getFields());
@@ -79,9 +102,13 @@ public class MetricExpressionParser implements QueryParser {
         return metric2Expr;
     }
 
-    private String buildFieldExpr(final List<MetricSchemaResp> metricResps,
-            final Map<String, Measure> allMeasures, final String metricExpr,
-            final MetricDefineType metricDefineType, Map<String, String> visitedMetric) {
+    private String buildFieldExpr(
+            final List<MetricSchemaResp> metricResps,// 所有指标
+            final Map<String, Measure> allMeasures, // 数据模型详情中的度量bizName -- 数据模型详情中的度量
+            final String metricExpr, // ·查询指标·的表达式
+            final MetricDefineType metricDefineType, //·查询指标·的指标定义类型
+            Map<String, String> visitedMetric // 针对METRIC指标定义类型的指标,收集表达式内的各个字段名和对应的表达式
+    ) {
         Set<String> fields = SqlSelectHelper.getFieldsFromExpr(metricExpr);
         if (!CollectionUtils.isEmpty(fields)) {
             Map<String, String> replace = new HashMap<>();

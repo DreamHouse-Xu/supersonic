@@ -64,28 +64,38 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
         SemanticSql generateSemanticSql(String text);
     }
 
+    /**
+     * LLMRequestService.runText2SQL调用
+     * @param llmReq
+     * @return
+     */
     @Override
     public LLMResp generate(LLMReq llmReq) {
         LLMResp llmResp = new LLMResp();
         llmResp.setQuery(llmReq.getQueryText());
         // 1.recall exemplars
         log.debug("OnePassSCSqlGenStrategy llmReq:\n{}", llmReq);
+        //为每次自一致性推理生成不同的示例组合,提高大模型 提升推理效果
+        // 默认配置 最多只有一批 示例数据列表 即exemplarsList.size=1
         List<List<Text2SQLExemplar>> exemplarsList = promptHelper.getFewShotExemplars(llmReq);
 
         // 2.generate sql generation prompt for each self-consistency inference
-        ChatApp chatApp = llmReq.getChatAppConfig().get(APP_KEY);
+        ChatApp chatApp = llmReq.getChatAppConfig().get(APP_KEY);//agent中的chatAppConfig.S2SQL_PARSER
         ChatLanguageModel chatLanguageModel = getChatLanguageModel(chatApp.getChatModelConfig());
-        SemanticSqlExtractor extractor =
-                AiServices.create(SemanticSqlExtractor.class, chatLanguageModel);
+        //创建语义SQL提取器
+        SemanticSqlExtractor extractor = AiServices.create(SemanticSqlExtractor.class, chatLanguageModel);
 
+        //为每批示例列表生成对应的提示词 Prompt
         Map<Prompt, List<Text2SQLExemplar>> prompt2Exemplar = new HashMap<>();
         for (List<Text2SQLExemplar> exemplars : exemplarsList) {
             llmReq.setDynamicExemplars(exemplars);
+            //使用 generatePrompt() 方法构建完整的提示词模版
             Prompt prompt = generatePrompt(llmReq, llmResp, chatApp);
             prompt2Exemplar.put(prompt, exemplars);
         }
 
         // 3.perform multiple self-consistency inferences parallelly
+        //将生成的SQL和对应的提示词存储在 output2Prompt 映射中
         Map<String, Prompt> output2Prompt = new ConcurrentHashMap<>();
         prompt2Exemplar.keySet().parallelStream().forEach(prompt -> {
             SemanticSql s2Sql = extractor.generateSemanticSql(prompt.toUserMessage().singleText());
@@ -95,11 +105,11 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
         });
 
         // 4.format response.
-        Pair<String, Map<String, Double>> sqlMapPair =
-                ResponseHelper.selfConsistencyVote(Lists.newArrayList(output2Prompt.keySet()));
+        // 左值：得票最多的字符串（最高频次的SQL）、右值：Map类型，包含每个唯一字符串及其得票比例
+        Pair<String, Map<String, Double>> sqlMapPair = ResponseHelper.selfConsistencyVote(Lists.newArrayList(output2Prompt.keySet()));
         llmResp.setSqlOutput(sqlMapPair.getLeft());
-        List<Text2SQLExemplar> usedExemplars =
-                prompt2Exemplar.get(output2Prompt.get(sqlMapPair.getLeft()));
+        // 得票最多的字符串(最高频次的SQL) 对应的 示例列表
+        List<Text2SQLExemplar> usedExemplars = prompt2Exemplar.get(output2Prompt.get(sqlMapPair.getLeft()));
         llmResp.setSqlRespMap(ResponseHelper.buildSqlRespMap(usedExemplars, sqlMapPair.getRight()));
 
         return llmResp;
@@ -113,7 +123,9 @@ public class OnePassSCSqlGenStrategy extends SqlGenStrategy {
                     exemplar.getSql());
             exemplars.append(exemplarStr);
         }
+        //"DatabaseType=[%s], DatabaseVersion=[%s], Table=[%s], PartitionTimeField=[%s], PrimaryKeyField=[%s], Metrics=[%s], Dimensions=[%s], Values=[%s]"
         String dataSemantics = promptHelper.buildSchemaStr(llmReq);
+        // CurrentDate=当前时间[,PriorKnowledge=[%s]][,[Database does not support with statement]][,DomainTerms=[<专业术语名称 COMMENT '描述'>,<%s COMMENT '%s'>]]
         String sideInformation = promptHelper.buildSideInformation(llmReq);
         llmResp.setSchema(dataSemantics);
         llmResp.setSideInfo(sideInformation);

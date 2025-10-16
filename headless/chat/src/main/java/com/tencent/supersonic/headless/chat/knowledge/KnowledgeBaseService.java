@@ -17,6 +17,9 @@ import java.util.stream.Collectors;
 @Service
 @Slf4j
 public class KnowledgeBaseService {
+    /**
+     * dimId -> dimValueAlias
+     */
     private static volatile Map<Long, List<DictWord>> dimValueAliasMap = new HashMap<>();
 
     public static Map<Long, List<DictWord>> getDimValueAlias() {
@@ -27,6 +30,7 @@ public class KnowledgeBaseService {
         List<DictWord> dimValueAlias =
                 dimValueAliasMap.containsKey(dimId) ? dimValueAliasMap.get(dimId)
                         : new ArrayList<>();
+        // 通过词性 词频_词_词别名 构建唯一值
         Set<String> wordSet =
                 dimValueAlias
                         .stream().map(word -> String.format("%s_%s_%s",
@@ -43,13 +47,18 @@ public class KnowledgeBaseService {
         return dimValueAlias;
     }
 
+    /**
+     * `热更新`语义知识库
+     * @param natures
+     */
     public void updateSemanticKnowledge(List<DictWord> natures) {
-
+        // 过滤 词条中的词性 not contain “suffix”的词条
         List<DictWord> prefixes = natures.stream().filter(
                 entry -> !entry.getNatureWithFrequency().contains(DictWordType.SUFFIX.getType()))
                 .collect(Collectors.toList());
 
         for (DictWord nature : prefixes) {
+            //间接调用: SearchService.put(word, att);
             HanlpHelper.addToCustomDictionary(nature);
         }
 
@@ -63,12 +72,14 @@ public class KnowledgeBaseService {
     public void reloadAllData(List<DictWord> natures) {
         // 1. reload custom knowledge
         try {
+            // 重新加载自定义路径下txt词典 或者 直接加载bin缓存文件
             HanlpHelper.reloadCustomDictionary();
         } catch (Exception e) {
             log.error("reloadCustomDictionary error", e);
         }
 
         // 2. update online knowledge
+        //针对包含大写字母的词条--转成-->小写别名词条 以热更新的方式添加到自定义词典中&SearchService.trie 二进制树中
         if (CollectionUtils.isNotEmpty(dimValueAliasMap)) {
             for (Long dimId : dimValueAliasMap.keySet()) {
                 natures.addAll(dimValueAliasMap.get(dimId));

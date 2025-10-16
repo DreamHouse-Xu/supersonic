@@ -11,6 +11,15 @@ import java.util.stream.Collectors;
 public class ChatAppManager {
     private static final Map<String, ChatApp> chatApps = Maps.newConcurrentMap();
 
+    /**
+     * AppModule.CHAT: PlainTextExecutor: "SMALL_TALK" MemoryReviewTask:MEMORY_REVIEW
+     * NL2SQLParser:REWRITE_MULTI_TURN DataInterpretProcessor:DATA_INTERPRETER
+     * ErrorMsgRewriteProcessor:REWRITE_ERROR_MESSAGE LLMSqlCorrector:S2SQL_CORRECTOR
+     * OnePassSCSqlGenStrategy:S2SQL_PARSER AppModule.HEADLESS LLMSemanticModeller:BUILD_DATA_MODEL
+     * 
+     * @param key
+     * @param app
+     */
     public static void register(String key, ChatApp app) {
         chatApps.put(key, app);
     }

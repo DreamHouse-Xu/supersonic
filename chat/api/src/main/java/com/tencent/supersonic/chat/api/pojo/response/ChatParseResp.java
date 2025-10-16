@@ -17,6 +17,7 @@ public class ChatParseResp {
     private String errorMsg;
     private List<SemanticParseInfo> selectedParses = Lists.newArrayList();
     private ParseTimeCostResp parseTimeCost = new ParseTimeCostResp();
+    //// 大模型LLM 语义解析前,先通过输入文本对当前agentId 进行向量检索 见NL2SQLParser.parse
     private List<Text2SQLExemplar> usedExemplars;
 
     public ChatParseResp(Long queryId) {

@@ -20,10 +20,14 @@ import java.util.stream.Collectors;
  */
 @Data
 public class OntologyQuery {
-
+    // 数据模型bizName 与 数据模型的映射关系 见SqlQueryParser
     private Map<String, ModelResp> modelMap = Maps.newHashMap();
+    // 数据模型bizName 与 指标列表。见SqlQueryParser
     private Map<String, Set<MetricSchemaResp>> metricMap = Maps.newHashMap();
+    // 数据模型bizName 与 维度列表 见SqlQueryParser
     private Map<String, Set<DimSchemaResp>> dimensionMap = Maps.newHashMap();
+    // 针对维度 表达式内的字段进行收集,见:DimExpressionParser
+    // 针对指标 表达式内的字段进行收集,见:MetricExpressionParser
     private Set<String> fields = Sets.newHashSet();
     private Long limit;
     private List<ColumnOrder> order;

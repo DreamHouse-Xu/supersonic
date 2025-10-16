@@ -26,10 +26,12 @@ public class LLMSqlParser implements SemanticParser {
     public void parse(ChatQueryContext queryCtx) {
         try {
             // 1.determine whether to skip this parser.
+            // 只有是LLM_OR_RULE才继续执行
             if (!queryCtx.getRequest().getText2SQLType().enableLLM()) {
                 return;
             }
             // 2.get dataSetId from queryCtx and chatCtx.
+            //启发式选择策略
             LLMRequestService requestService = ContextUtils.getBean(LLMRequestService.class);
             Long dataSetId = requestService.getDataSetId(queryCtx);
             if (dataSetId == null) {
@@ -53,6 +55,7 @@ public class LLMSqlParser implements SemanticParser {
         LLMReq llmReq = requestService.getLlmReq(queryCtx, dataSetId);
 
         int currentRetry = 1;
+        // key:每批样例数据对应有效sql
         Map<String, LLMSqlResp> sqlRespMap = new HashMap<>();
         ParseResult parseResult = null;
         while (currentRetry <= maxRetries) {
@@ -61,9 +64,14 @@ public class LLMSqlParser implements SemanticParser {
                 LLMResp llmResp = requestService.runText2SQL(llmReq);
                 if (Objects.nonNull(llmResp)) {
                     // deduplicate the S2SQL result list and build parserInfo
+                    // 通过llmResp.getSqlRespMap() 获取语义去重后&key为有校sql的  Map<String, LLMSqlResp> sqlRespMap
                     sqlRespMap = responseService.getDeduplicationSqlResp(currentRetry, llmResp);
                     if (MapUtils.isNotEmpty(sqlRespMap)) {
-                        parseResult = ParseResult.builder().dataSetId(dataSetId).llmReq(llmReq)
+                        // 如果sqlRespMap不为空，则说明有结果，则跳出循环
+                        parseResult = ParseResult.builder()
+                                .dataSetId(dataSetId)
+                                .llmReq(llmReq)
+                                // 这里的llmResp中的getSqlRespMap()还是保留多批样例数据对应生成的key:sql(key为无效的sql||语义重复),value:LLMSqlResp(权重、当批样例数据)
                                 .llmResp(llmResp).build();
                         break;
                     }
@@ -83,9 +91,13 @@ public class LLMSqlParser implements SemanticParser {
         if (MapUtils.isEmpty(sqlRespMap)) {
             return;
         }
+        // 因为经过sqlRespMap = responseService.getDeduplicationSqlResp(currentRetry, llmResp);
+        // 这里已经保证了sqlRespMap 的key 肯定是可执行& 语义去重后的sql
         for (Entry<String, LLMSqlResp> entry : sqlRespMap.entrySet()) {
             String sql = entry.getKey();
             double sqlWeight = entry.getValue().getSqlWeight();
+            // 这里构建LLMSemanticQuery semanticQuery 以及它属性SemanticParseInfo parseInfo (核心是把当前sql设置到SqlInfo sqlInfo属性的parsedS2SQL、correctedS2SQL;)
+            // & queryCtx.getCandidateQueries().add(semanticQuery) -- 在这里的添加会根据semanticQuery内部属性parseInfo.score得分淘汰
             responseService.addParseInfo(queryCtx, parseResult, sql, sqlWeight);
         }
     }

@@ -11,9 +11,9 @@ import java.util.Objects;
 @Builder
 public class MatchText {
 
-    private String regText;
+    private String regText;//已处理的前缀部分
 
-    private String detectSegment;
+    private String detectSegment;//待搜索的后缀部分
 
     @Override
     public boolean equals(Object o) {

@@ -31,6 +31,11 @@ public class DimExpressionParser implements QueryParser {
                 && !CollectionUtils.isEmpty(queryStatement.getOntologyQuery().getDimensions());
     }
 
+    /**
+     * 针对 查询的维度bizName 查找对应的表达式,然后sql替换
+     * @param queryStatement
+     * @throws Exception
+     */
     @Override
     public void parse(QueryStatement queryStatement) throws Exception {
 
@@ -46,8 +51,7 @@ public class DimExpressionParser implements QueryParser {
         }
     }
 
-    private Map<String, String> getDimensionExpressions(SemanticSchemaResp semanticSchema,
-            OntologyQuery ontologyQuery) {
+    private Map<String, String> getDimensionExpressions(SemanticSchemaResp semanticSchema,OntologyQuery ontologyQuery) {
 
         Set<DimSchemaResp> queryDimensions = ontologyQuery.getDimensions();
         Set<String> queryFields = ontologyQuery.getFields();

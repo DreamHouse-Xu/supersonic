@@ -72,6 +72,13 @@ public class DictTaskServiceImpl implements DictTaskService {
         this.dimensionService = dimensionService;
     }
 
+    /**
+     * 添加字典任务
+     *。  根据入参DictSingleTaskReq: 类型+itemtId ---->查询字典项配置-->转换成DicItemResp
+     * @param taskReq
+     * @param user
+     * @return
+     */
     @Override
     public Long addDictTask(DictSingleTaskReq taskReq, User user) {
         if (!dictFlushEnable) {
@@ -87,11 +94,19 @@ public class DictTaskServiceImpl implements DictTaskService {
         log.info("[addDictTask] dictTaskDO:{}", dictTaskDO);
         dictRepository.addDictTask(dictTaskDO);
         Long idInDb = dictTaskDO.getId();
+        // id 调整成字典任务记录id
         dictItemResp.setId(idInDb);
         runDictTask(dictItemResp, user);
         return idInDb;
     }
 
+    /**
+     * 通过(类型+itemId) union Key查询s2_dictionary_conf记录 转换成 DictItemResp
+     * 仓储层:  只针对类型为:DIMENSION(维度) 设置维度对应的数据模型DictItemResp.modelId
+     *         只针对类型为:DIMENSION(维度) 设置维度对应的字段名称DictItemResp.bizName
+     * @param taskReq
+     * @return
+     */
     private DictItemResp fetchDictItemResp(DictSingleTaskReq taskReq) {
         DictItemFilter dictItemFilter = DictItemFilter.builder().itemId(taskReq.getItemId())
                 .type(taskReq.getType()).build();
@@ -111,7 +126,7 @@ public class DictTaskServiceImpl implements DictTaskService {
         dictTaskDO.setStatus(TaskStatusEnum.RUNNING.getStatus());
         dictRepository.editDictTask(dictTaskDO);
 
-        // 1.Generate item dictionary data
+        // 1.Generate item dictionary data -----重点关注这里如何获取字典值
         List<String> data = dictUtils.fetchItemValue(dictItemResp);
 
         // 2.Change dictionary file
